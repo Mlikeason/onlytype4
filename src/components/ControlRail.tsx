@@ -8,6 +8,7 @@ import {
   FONT_OPTIONS,
   FONT_SIZES,
   type AiSettings,
+  type FolderSyncState,
   type FontFamilyId,
   type Language,
   type PolishMode,
@@ -21,6 +22,7 @@ import {
   IconAmbientSound,
   IconAtmosphere,
   IconCheck,
+  IconCloudSync,
   IconDrafts,
   IconExport,
   IconFullscreen,
@@ -30,6 +32,7 @@ import {
   IconTypography,
   IconVolume,
 } from './Icons';
+import { FolderSyncPopover } from './FolderSyncPopover';
 import {
   QuietCompanionPopover,
   type CompanionTab,
@@ -41,6 +44,7 @@ export type PopoverId =
   | 'ambient'
   | 'keystroke'
   | 'companion'
+  | 'sync'
   | 'export'
   | null;
 
@@ -71,6 +75,13 @@ interface ControlRailProps {
   onSaveReflectionToDraft: (res: ReflectionResult, useTitle: boolean) => void;
   onTriggerPolish: (mode: PolishMode) => void;
   onUndoPolish: () => void;
+  folderSyncState: FolderSyncState;
+  onConnectFolder: () => void;
+  onReconnectFolder: () => void;
+  onSyncNow: () => void;
+  onDisconnectFolder: () => void;
+  onExportBackup: () => void;
+  onImportBackup: (file: File) => string | null | Promise<string | null>;
   onSelectTheme: (id: ThemeId) => void;
   onSelectFont: (id: FontFamilyId) => void;
   onSelectFontSize: (size: number) => void;
@@ -114,6 +125,13 @@ export const ControlRail: React.FC<ControlRailProps> = ({
   onSaveReflectionToDraft,
   onTriggerPolish,
   onUndoPolish,
+  folderSyncState,
+  onConnectFolder,
+  onReconnectFolder,
+  onSyncNow,
+  onDisconnectFolder,
+  onExportBackup,
+  onImportBackup,
   onSelectTheme,
   onSelectFont,
   onSelectFontSize,
@@ -408,6 +426,19 @@ export const ControlRail: React.FC<ControlRailProps> = ({
             />
           )}
 
+          {activePopover === 'sync' && (
+            <FolderSyncPopover
+              lang={lang}
+              syncState={folderSyncState}
+              onConnectFolder={onConnectFolder}
+              onReconnectFolder={onReconnectFolder}
+              onSyncNow={onSyncNow}
+              onDisconnectFolder={onDisconnectFolder}
+              onExportBackup={onExportBackup}
+              onImportBackup={onImportBackup}
+            />
+          )}
+
           {activePopover === 'export' && (
             <div className="popover-section">
               <div className="popover-header">
@@ -560,6 +591,27 @@ export const ControlRail: React.FC<ControlRailProps> = ({
         </RailButton>
 
         <RailButton
+          label={r.cloudSync}
+          active={activePopover === 'sync'}
+          hovered={hoveredBtn === 'sync'}
+          onHover={setHoveredBtn}
+          id="sync"
+          dot={
+            folderSyncState.status === 'connected'
+              ? 'ok'
+              : folderSyncState.status === 'syncing'
+                ? 'ok-pulse'
+                : folderSyncState.status === 'needs-permission' ||
+                    folderSyncState.status === 'error'
+                  ? 'warn-pulse'
+                  : undefined
+          }
+          onClick={() => togglePopover('sync')}
+        >
+          <IconCloudSync />
+        </RailButton>
+
+        <RailButton
           label={r.exportImport}
           active={activePopover === 'export'}
           hovered={hoveredBtn === 'export'}
@@ -594,6 +646,7 @@ interface RailButtonProps {
   label: string;
   active: boolean;
   hovered: boolean;
+  dot?: 'ok' | 'ok-pulse' | 'warn-pulse';
   onHover: (id: string | null) => void;
   onClick: () => void;
   children: React.ReactNode;
@@ -604,6 +657,7 @@ const RailButton: React.FC<RailButtonProps> = ({
   label,
   active,
   hovered,
+  dot,
   onHover,
   onClick,
   children,
@@ -619,6 +673,18 @@ const RailButton: React.FC<RailButtonProps> = ({
       onClick={onClick}
     >
       {children}
+      {dot && (
+        <span
+          className={`rail-btn__dot ${
+            dot === 'ok'
+              ? 'is-ok'
+              : dot === 'ok-pulse'
+                ? 'is-ok is-pulse'
+                : 'is-warn is-pulse'
+          }`}
+          aria-hidden="true"
+        />
+      )}
     </button>
   </div>
 );

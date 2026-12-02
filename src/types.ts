@@ -74,6 +74,24 @@ export interface WritingDocument {
   customTitle?: string;
   tags?: string[];
   reflection?: string;
+  syncFilename?: string;
+}
+
+export type FolderSyncStatus =
+  | 'unsupported'
+  | 'disconnected'
+  | 'needs-permission'
+  | 'connected'
+  | 'syncing'
+  | 'error';
+
+export interface FolderSyncState {
+  status: FolderSyncStatus;
+  folderName: string | null;
+  lastSyncedAt: number | null;
+  syncedCount: number;
+  error: string | null;
+  conflictNotice: string | null;
 }
 
 export type Language = 'zh' | 'en';

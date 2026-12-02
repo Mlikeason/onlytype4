@@ -1,17 +1,21 @@
 import React, { useEffect } from 'react';
 import { countWords, formatRelativeTime, STRINGS } from '../i18n';
-import type { Language, WritingDocument } from '../types';
-import { IconClose, IconNewDoc, IconTrash } from './Icons';
+import type { FolderSyncState, Language, WritingDocument } from '../types';
+import { IconClose, IconNewDoc, IconRefresh, IconTrash } from './Icons';
 
 interface DraftsDrawerProps {
   lang: Language;
   open: boolean;
   documents: WritingDocument[];
   activeDocId: string;
+  syncState: FolderSyncState;
   onClose: () => void;
   onSelectDoc: (id: string) => void;
   onCreateDoc: () => void;
   onDeleteDoc: (id: string) => void;
+  onOpenSync: () => void;
+  onSyncNow: () => void;
+  onReconnectSync: () => void;
 }
 
 export function deriveDocTitle(content: string, fallback = 'Untitled Piece'): string {
@@ -29,12 +33,17 @@ export const DraftsDrawer: React.FC<DraftsDrawerProps> = ({
   open,
   documents,
   activeDocId,
+  syncState,
   onClose,
   onSelectDoc,
   onCreateDoc,
   onDeleteDoc,
+  onOpenSync,
+  onSyncNow,
+  onReconnectSync,
 }) => {
   const t = STRINGS[lang].drafts;
+  const s = STRINGS[lang].sync;
 
   useEffect(() => {
     if (!open) return;
@@ -60,9 +69,49 @@ export const DraftsDrawer: React.FC<DraftsDrawerProps> = ({
         <div className="drafts-drawer__header">
           <div>
             <h2 className="drafts-drawer__title">{t.title}</h2>
-            <p className="drafts-drawer__sub">{t.subtitle}</p>
+            {syncState.status === 'connected' || syncState.status === 'syncing' ? (
+              <p className="drafts-drawer__sub">
+                {t.syncedTo(syncState.folderName ?? 'OnlyType')}
+              </p>
+            ) : syncState.status === 'needs-permission' ? (
+              <button
+                type="button"
+                className="drafts-drawer__sync-link"
+                onClick={onReconnectSync}
+              >
+                {t.reconnectSync(syncState.folderName ?? 'OnlyType')}
+              </button>
+            ) : syncState.status === 'disconnected' || syncState.status === 'error' ? (
+              <p className="drafts-drawer__sub">
+                {t.subtitle} ·{' '}
+                <button
+                  type="button"
+                  className="drafts-drawer__sync-link"
+                  onClick={() => {
+                    onClose();
+                    onOpenSync();
+                  }}
+                >
+                  {t.setupSync}
+                </button>
+              </p>
+            ) : (
+              <p className="drafts-drawer__sub">{t.subtitle}</p>
+            )}
           </div>
           <div className="drafts-drawer__actions">
+            {(syncState.status === 'connected' || syncState.status === 'syncing') && (
+              <button
+                type="button"
+                className="drawer-icon-btn"
+                title={s.syncNowBtn}
+                aria-label={s.syncNowBtn}
+                disabled={syncState.status === 'syncing'}
+                onClick={onSyncNow}
+              >
+                <IconRefresh size={14} />
+              </button>
+            )}
             <button
               type="button"
               className="drawer-icon-btn"

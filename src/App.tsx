@@ -30,8 +30,14 @@ import { OnlyTypeLogo } from './components/Logo';
 import { NudgeWhisper } from './components/NudgeWhisper';
 import { PolishWhisper } from './components/PolishWhisper';
 import type { CompanionTab } from './components/QuietCompanionPopover';
+import { useFolderSync } from './hooks/useFolderSync';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { STRINGS } from './i18n';
+import {
+  mergeBackupDocuments,
+  parseBackupJson,
+  serializeBackupJson,
+} from './storage/folderSync';
 import { getThemeById } from './themes/backgrounds';
 import {
   FONT_OPTIONS,
@@ -162,6 +168,22 @@ export const App: React.FC = () => {
   const idleTimerRef = useRef<number | null>(null);
   const lastMousePosRef = useRef<{ x: number; y: number } | null>(null);
   const lastMoodSoundRef = useRef<string>('stillness');
+  const lastTypedAtRef = useRef<number>(0);
+
+  const {
+    syncState: folderSyncState,
+    connectFolder,
+    reconnectFolder,
+    syncNow,
+    disconnectFolder,
+    markDocDeleted,
+  } = useFolderSync({
+    documents,
+    setDocuments,
+    setActiveDocId,
+    lang,
+    lastTypedAtRef,
+  });
 
   const activeDoc = useMemo(() => {
     return documents.find((d) => d.id === activeDocId) ?? documents[0];
@@ -290,6 +312,7 @@ export const App: React.FC = () => {
   }, []);
 
   const handleTypingActivity = useCallback(() => {
+    lastTypedAtRef.current = Date.now();
     setNudgeText((prev) => (prev ? null : prev));
     if (activePopover !== null || draftsOpen) return;
     setUiAwake(false);
@@ -437,6 +460,7 @@ export const App: React.FC = () => {
   const updateActiveContent = useCallback(
     (nextContent: string) => {
       if (!activeDoc) return;
+      lastTypedAtRef.current = Date.now();
       setDocuments((prev) =>
         prev.map((d) =>
           d.id === activeDoc.id
@@ -587,6 +611,7 @@ export const App: React.FC = () => {
   };
 
   const handleDeleteDocument = (id: string) => {
+    markDocDeleted(id);
     setDocuments((prev) => {
       const remaining = prev.filter((d) => d.id !== id);
       if (remaining.length === 0) {
@@ -599,6 +624,33 @@ export const App: React.FC = () => {
       }
       return remaining;
     });
+  };
+
+  const handleExportBackup = () => {
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    downloadFile(
+      `onlytype-backup-${dateStamp}.json`,
+      serializeBackupJson(documents),
+      'application/json;charset=utf-8'
+    );
+  };
+
+  const handleImportBackup = async (file: File): Promise<string | null> => {
+    try {
+      const text = await file.text();
+      const incoming = parseBackupJson(text);
+      const result = mergeBackupDocuments(documents, incoming);
+      if (result.added > 0 || result.updated > 0) {
+        setDocuments(result.documents);
+        if (result.documents.length > 0 && !result.documents.some((d) => d.id === activeDocId)) {
+          setActiveDocId(result.documents[0].id);
+        }
+        return STRINGS[lang].sync.backupNoticeImported(result.added, result.updated);
+      }
+      return STRINGS[lang].sync.backupNoticeNoChanges;
+    } catch (err) {
+      return err instanceof Error ? err.message : 'Invalid backup file';
+    }
   };
 
   const handleImportFile = (file: File) => {
@@ -819,6 +871,13 @@ export const App: React.FC = () => {
             onSaveReflectionToDraft={handleSaveReflectionToDraft}
             onTriggerPolish={(mode) => void handleTriggerPolish(mode)}
             onUndoPolish={handleUndoPolish}
+            folderSyncState={folderSyncState}
+            onConnectFolder={() => void connectFolder()}
+            onReconnectFolder={() => void reconnectFolder()}
+            onSyncNow={() => void syncNow()}
+            onDisconnectFolder={() => void disconnectFolder()}
+            onExportBackup={handleExportBackup}
+            onImportBackup={handleImportBackup}
             onSelectTheme={(id: ThemeId) =>
               setPrefs((p) => ({ ...DEFAULT_PREFS, ...p, theme: id }))
             }
@@ -862,6 +921,17 @@ export const App: React.FC = () => {
             aria-label={t.bottom.chars(content.length)}
           >
             <span>{content.length}</span>
+            {folderSyncState.status === 'syncing' && <span>· {t.bottom.syncing}</span>}
+            {folderSyncState.status === 'connected' && <span>· {t.bottom.synced}</span>}
+            {folderSyncState.status === 'needs-permission' && (
+              <button
+                type="button"
+                className="bottom-whisper__btn"
+                onClick={() => void reconnectFolder()}
+              >
+                · {t.bottom.reconnectSync(folderSyncState.folderName ?? 'OnlyType')}
+              </button>
+            )}
           </footer>
 
           <DraftsDrawer
@@ -869,10 +939,14 @@ export const App: React.FC = () => {
             open={draftsOpen}
             documents={documents}
             activeDocId={activeDoc?.id ?? ''}
+            syncState={folderSyncState}
             onClose={() => setDraftsOpen(false)}
             onSelectDoc={(id) => setActiveDocId(id)}
             onCreateDoc={handleNewDocument}
             onDeleteDoc={handleDeleteDocument}
+            onOpenSync={() => setActivePopover('sync')}
+            onSyncNow={() => void syncNow()}
+            onReconnectSync={() => void reconnectFolder()}
           />
         </>
       )}
