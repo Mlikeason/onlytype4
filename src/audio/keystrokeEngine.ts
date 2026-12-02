@@ -18,12 +18,12 @@ export const KEYSTROKE_PROFILES: KeystrokeProfile[] = [
   {
     id: 'vintage-olivetti',
     name: 'Vintage Olivetti',
-    subtitle: 'Crisp mechanical keybar & return bell',
+    subtitle: 'Crisp mechanical keybar & platen click',
   },
   {
     id: 'remington-heavy',
     name: 'Remington Heavy',
-    subtitle: 'Weighty cast-iron strike & brass bell',
+    subtitle: 'Weighty cast-iron strike & carriage catch',
   },
   {
     id: 'underwood-crisp',
@@ -179,36 +179,6 @@ class KeystrokeAudioEngine {
     src.stop(when + duration + 0.01);
   }
 
-  private playBell(
-    ctx: AudioContext,
-    out: AudioNode,
-    when: number,
-    freq1: number,
-    freq2: number,
-    gainPeak: number,
-    decay: number
-  ): void {
-    const bell1 = ctx.createOscillator();
-    const bell2 = ctx.createOscillator();
-    const g = ctx.createGain();
-    bell1.type = 'sine';
-    bell2.type = 'sine';
-    bell1.frequency.value = freq1;
-    bell2.frequency.value = freq2;
-
-    g.gain.setValueAtTime(0.0001, when);
-    g.gain.linearRampToValueAtTime(gainPeak, when + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + decay);
-
-    bell1.connect(g);
-    bell2.connect(g);
-    g.connect(out);
-    bell1.start(when);
-    bell2.start(when);
-    bell1.stop(when + decay + 0.03);
-    bell2.stop(when + decay + 0.03);
-  }
-
   private playOlivetti(
     ctx: AudioContext,
     out: GainNode,
@@ -218,8 +188,22 @@ class KeystrokeAudioEngine {
     const now = ctx.currentTime;
 
     if (kind === 'enter') {
-      this.playNoiseBurst(ctx, out, now, 0.11, 'bandpass', 1400, 1.8, 0.25);
-      this.playBell(ctx, out, now + 0.02, 2180 * jitter, 4390 * jitter, 0.16, 0.53);
+      // Natural mechanical line-advance lever + subtle roller ratchet
+      this.playNoiseBurst(ctx, out, now, 0.028, 'bandpass', 2400 * jitter, 1.5, 0.3);
+      this.playNoiseBurst(ctx, out, now + 0.006, 0.036, 'bandpass', 900 * jitter, 1.2, 0.25);
+      this.playNoiseBurst(ctx, out, now + 0.028, 0.022, 'bandpass', 1400 * jitter, 1.9, 0.2);
+
+      const body = ctx.createOscillator();
+      const bg = ctx.createGain();
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(210 * jitter, now);
+      body.frequency.exponentialRampToValueAtTime(80, now + 0.035);
+      bg.gain.setValueAtTime(0.22, now);
+      bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+      body.connect(bg);
+      bg.connect(out);
+      body.start(now);
+      body.stop(now + 0.045);
       return;
     }
 
@@ -268,8 +252,21 @@ class KeystrokeAudioEngine {
     const now = ctx.currentTime;
 
     if (kind === 'enter') {
-      this.playNoiseBurst(ctx, out, now, 0.14, 'bandpass', 950, 1.5, 0.3);
-      this.playBell(ctx, out, now + 0.025, 1760 * jitter, 3520 * jitter, 0.18, 0.63);
+      // Weighty cast-iron lever press + subtle mechanical catch
+      this.playNoiseBurst(ctx, out, now, 0.042, 'bandpass', 1250 * jitter, 1.3, 0.34);
+      this.playNoiseBurst(ctx, out, now + 0.032, 0.026, 'bandpass', 850 * jitter, 1.6, 0.24);
+
+      const punch = ctx.createOscillator();
+      const pg = ctx.createGain();
+      punch.type = 'sine';
+      punch.frequency.setValueAtTime(145 * jitter, now);
+      punch.frequency.exponentialRampToValueAtTime(48, now + 0.05);
+      pg.gain.setValueAtTime(0.32, now);
+      pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+      punch.connect(pg);
+      pg.connect(out);
+      punch.start(now);
+      punch.stop(now + 0.06);
       return;
     }
 
@@ -307,8 +304,21 @@ class KeystrokeAudioEngine {
     const now = ctx.currentTime;
 
     if (kind === 'enter') {
-      this.playNoiseBurst(ctx, out, now, 0.095, 'bandpass', 2200, 1.8, 0.28);
-      this.playBell(ctx, out, now + 0.018, 2640 * jitter, 5280 * jitter, 0.17, 0.5);
+      // Sharp steel snap + tight platen ratchet click
+      this.playNoiseBurst(ctx, out, now, 0.018, 'highpass', 3500 * jitter, 1.5, 0.32);
+      this.playNoiseBurst(ctx, out, now + 0.024, 0.018, 'bandpass', 2100 * jitter, 2.2, 0.25);
+
+      const clack = ctx.createOscillator();
+      const cg = ctx.createGain();
+      clack.type = 'triangle';
+      clack.frequency.setValueAtTime(480 * jitter, now);
+      clack.frequency.exponentialRampToValueAtTime(150, now + 0.022);
+      cg.gain.setValueAtTime(0.2, now);
+      cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
+      clack.connect(cg);
+      cg.connect(out);
+      clack.start(now);
+      clack.stop(now + 0.028);
       return;
     }
 
@@ -333,7 +343,6 @@ class KeystrokeAudioEngine {
       return;
     }
 
-    // Sharp steel snap + tight platen clack
     this.playNoiseBurst(ctx, out, now, 0.014, 'highpass', 3800 * jitter, 1.5, 0.36);
     this.playNoiseBurst(ctx, out, now + 0.003, 0.02, 'bandpass', 1850 * jitter, 2.3, 0.26);
 
@@ -359,8 +368,21 @@ class KeystrokeAudioEngine {
     const now = ctx.currentTime;
 
     if (kind === 'enter') {
-      this.playNoiseBurst(ctx, out, now, 0.085, 'bandpass', 2500, 1.9, 0.26);
-      this.playBell(ctx, out, now + 0.015, 3120 * jitter, 6240 * jitter, 0.15, 0.45);
+      // Nimble mechanical lever tap + crisp spring settle
+      this.playNoiseBurst(ctx, out, now, 0.016, 'bandpass', 2800 * jitter, 2.0, 0.32);
+      this.playNoiseBurst(ctx, out, now + 0.022, 0.014, 'highpass', 3800 * jitter, 1.6, 0.22);
+
+      const snap = ctx.createOscillator();
+      const sg = ctx.createGain();
+      snap.type = 'sine';
+      snap.frequency.setValueAtTime(580 * jitter, now);
+      snap.frequency.exponentialRampToValueAtTime(190, now + 0.018);
+      sg.gain.setValueAtTime(0.17, now);
+      sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+      snap.connect(sg);
+      sg.connect(out);
+      snap.start(now);
+      snap.stop(now + 0.025);
       return;
     }
 
@@ -375,7 +397,6 @@ class KeystrokeAudioEngine {
       return;
     }
 
-    // Snappy primary strike + crisp 8ms typebar rebound click
     this.playNoiseBurst(ctx, out, now, 0.013, 'bandpass', 2900 * jitter, 2.1, 0.34);
     this.playNoiseBurst(ctx, out, now + 0.008, 0.011, 'highpass', 4400 * jitter, 1.5, 0.22);
 
@@ -401,8 +422,21 @@ class KeystrokeAudioEngine {
     const now = ctx.currentTime;
 
     if (kind === 'enter') {
-      this.playNoiseBurst(ctx, out, now, 0.08, 'highpass', 2600, 1.7, 0.24);
-      this.playBell(ctx, out, now + 0.014, 3480 * jitter, 5220 * jitter, 0.15, 0.48);
+      // Articulate precision click + dry roller tick
+      this.playNoiseBurst(ctx, out, now, 0.014, 'highpass', 4200 * jitter, 1.8, 0.3);
+      this.playNoiseBurst(ctx, out, now + 0.022, 0.015, 'bandpass', 2400 * jitter, 2.4, 0.22);
+
+      const ping = ctx.createOscillator();
+      const pg = ctx.createGain();
+      ping.type = 'sine';
+      ping.frequency.setValueAtTime(1150 * jitter, now);
+      ping.frequency.exponentialRampToValueAtTime(520, now + 0.018);
+      pg.gain.setValueAtTime(0.13, now);
+      pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+      ping.connect(pg);
+      pg.connect(out);
+      ping.start(now);
+      ping.stop(now + 0.024);
       return;
     }
 
@@ -416,7 +450,6 @@ class KeystrokeAudioEngine {
       return;
     }
 
-    // Ultra-articulate glassy high-mid click + crisp metallic micro-ping
     this.playNoiseBurst(ctx, out, now, 0.011, 'highpass', 4500 * jitter, 1.9, 0.34);
     this.playNoiseBurst(ctx, out, now + 0.004, 0.015, 'bandpass', 2200 * jitter, 2.6, 0.22);
 

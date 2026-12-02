@@ -63,7 +63,7 @@ const DEFAULT_PREFS: UserPreferences = {
   fontFamily: 'eb-garamond',
   fontSize: 22,
   columnWidth: 680,
-  ambientTrack: 'omm-drift',
+  ambientTrack: 'felt-piano',
   ambientVolume: 0.52,
   keystrokeProfile: 'vintage-olivetti',
   keystrokeVolume: 0.65,
@@ -364,7 +364,7 @@ export const App: React.FC = () => {
       setIsMuted(false);
       await ensureAudioReady();
       const targetAmbient: AmbientTrackId =
-        prefs.ambientTrack === 'off' ? 'omm-drift' : prefs.ambientTrack;
+        prefs.ambientTrack === 'off' ? 'felt-piano' : prefs.ambientTrack;
       const targetKeystroke: KeystrokeProfileId =
         prefs.keystrokeProfile === 'off' ? 'vintage-olivetti' : prefs.keystrokeProfile;
 
@@ -416,11 +416,11 @@ export const App: React.FC = () => {
       setPrefs((p) => ({
         ...DEFAULT_PREFS,
         ...p,
-        ambientTrack: 'omm-drift',
+        ambientTrack: 'felt-piano',
         keystrokeProfile: 'vintage-olivetti',
       }));
       keystrokeEngine.setProfile('vintage-olivetti');
-      void ambientEngine.setTrack('omm-drift');
+      void ambientEngine.setTrack('felt-piano');
     } else if (prefs.ambientTrack !== 'off') {
       void ambientEngine.setTrack(prefs.ambientTrack);
     }

@@ -325,6 +325,7 @@ export const STRINGS: Record<Language, UIStrings> = {
       'courier-prime': '经典打字机',
     },
     ambientTracks: {
+      'felt-piano': { name: '毛毡琴音', subtitle: '缓慢呼吸的极简旋律与温暖混响' },
       'omm-drift': { name: 'Omm 漂浮和弦', subtitle: '温暖绵长的冥想氛围铺底' },
       'midnight-rain': { name: '午夜细雨', subtitle: '层叠雨幕与零星水滴声' },
       'distant-ocean': { name: '远方海浪', subtitle: '缓慢起伏的潮汐涌动' },
@@ -335,8 +336,8 @@ export const STRINGS: Record<Language, UIStrings> = {
       'summer-night': { name: '夏夜虫鸣', subtitle: '微凉晚风与远处轻声虫吟' },
     },
     keystrokeProfiles: {
-      'vintage-olivetti': { name: '经典 Olivetti', subtitle: '清脆机械敲击与经典回车铃' },
-      'remington-heavy': { name: '厚重 Remington', subtitle: '沉稳铸铁击键与黄铜铃声' },
+      'vintage-olivetti': { name: '经典 Olivetti', subtitle: '清脆机械敲击与压纸滚筒声' },
+      'remington-heavy': { name: '厚重 Remington', subtitle: '沉稳铸铁击键与机械拨杆声' },
       'underwood-crisp': { name: '清脆 Underwood', subtitle: '利落钢片弹击与紧实滚筒声' },
       'royal-portable': { name: '便携 Royal', subtitle: '轻快双段回弹的紧凑键感' },
       'hermes-precision': { name: '精密 Hermes 3000', subtitle: '瑞士打字机般的清亮脆响' },
@@ -500,6 +501,7 @@ export const STRINGS: Record<Language, UIStrings> = {
       'courier-prime': 'Typewriter',
     },
     ambientTracks: {
+      'felt-piano': { name: 'Felt Piano', subtitle: 'Breathing minimalist melody & warm reverb' },
       'omm-drift': { name: 'Omm Drift', subtitle: 'Warm suspended ambient drone' },
       'midnight-rain': { name: 'Midnight Rain', subtitle: 'Soft rain & distant droplets' },
       'distant-ocean': { name: 'Distant Ocean', subtitle: 'Slow rolling surf swells' },
@@ -510,8 +512,8 @@ export const STRINGS: Record<Language, UIStrings> = {
       'summer-night': { name: 'Summer Night', subtitle: 'Balmy dusk & distant crickets' },
     },
     keystrokeProfiles: {
-      'vintage-olivetti': { name: 'Vintage Olivetti', subtitle: 'Crisp mechanical keybar & return bell' },
-      'remington-heavy': { name: 'Remington Heavy', subtitle: 'Weighty cast-iron strike & brass bell' },
+      'vintage-olivetti': { name: 'Vintage Olivetti', subtitle: 'Crisp mechanical keybar & platen click' },
+      'remington-heavy': { name: 'Remington Heavy', subtitle: 'Weighty cast-iron strike & carriage catch' },
       'underwood-crisp': { name: 'Underwood No. 5', subtitle: 'Sharp steel snap & bright platen clack' },
       'royal-portable': { name: 'Royal Portable', subtitle: 'Snappy compact keys & crisp rebound' },
       'hermes-precision': { name: 'Hermes 3000', subtitle: 'Swiss-precision glassy click & crisp ping' },

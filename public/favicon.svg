@@ -1,41 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
   <defs>
-    <radialGradient id="iconBg" cx="50%" cy="52%" r="60%">
+    <radialGradient id="favBg" cx="50%" cy="52%" r="60%">
       <stop offset="0%" stop-color="#2e1e0c" />
       <stop offset="48%" stop-color="#140f0a" />
       <stop offset="100%" stop-color="#08080a" />
     </radialGradient>
-    <radialGradient id="heroDisc" cx="50%" cy="50%" r="52%">
+    <radialGradient id="favHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffd966" stop-opacity="0.55" />
+      <stop offset="55%" stop-color="#f0a832" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#f0a832" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="favHero" cx="50%" cy="50%" r="52%">
       <stop offset="0%" stop-color="#fffce8" />
       <stop offset="58%" stop-color="#ffe07d" />
       <stop offset="100%" stop-color="#f5ba4a" />
     </radialGradient>
-    <radialGradient id="warmDiscA" cx="50%" cy="50%" r="55%">
+    <radialGradient id="favDiscA" cx="50%" cy="50%" r="55%">
       <stop offset="0%" stop-color="#f5cc70" />
       <stop offset="100%" stop-color="#cf8d28" />
     </radialGradient>
-    <radialGradient id="warmDiscB" cx="50%" cy="50%" r="55%">
+    <radialGradient id="favDiscB" cx="50%" cy="50%" r="55%">
       <stop offset="0%" stop-color="#dfac4d" />
       <stop offset="100%" stop-color="#ae701c" />
     </radialGradient>
-    <radialGradient id="warmDiscC" cx="50%" cy="50%" r="55%">
+    <radialGradient id="favDiscC" cx="50%" cy="50%" r="55%">
       <stop offset="0%" stop-color="#c58d35" />
       <stop offset="100%" stop-color="#8f5916" />
     </radialGradient>
-    <filter id="heroGlow" x="-110%" y="-110%" width="320%" height="320%">
-      <feGaussianBlur in="SourceGraphic" stdDeviation="20" result="blurWide" />
-      <feMerge>
-        <feMergeNode in="blurWide" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
   </defs>
-  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#iconBg)" />
-  <circle cx="109" cy="212" r="34" fill="url(#warmDiscB)" />
-  <circle cx="207" cy="212" r="34" fill="url(#warmDiscA)" />
-  <circle cx="305" cy="212" r="34" fill="url(#warmDiscB)" />
-  <circle cx="403" cy="212" r="34" fill="url(#warmDiscC)" />
-  <circle cx="158" cy="298" r="34" fill="url(#warmDiscC)" />
-  <circle cx="354" cy="298" r="34" fill="url(#warmDiscA)" />
-  <circle cx="256" cy="298" r="34" fill="url(#heroDisc)" filter="url(#heroGlow)" />
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#favBg)" />
+  <circle cx="256" cy="306" r="88" fill="url(#favHalo)" />
+  <circle cx="98" cy="204" r="38" fill="url(#favDiscB)" />
+  <circle cx="203" cy="204" r="38" fill="url(#favDiscA)" />
+  <circle cx="309" cy="204" r="38" fill="url(#favDiscB)" />
+  <circle cx="414" cy="204" r="38" fill="url(#favDiscC)" />
+  <circle cx="150" cy="306" r="38" fill="url(#favDiscC)" />
+  <circle cx="362" cy="306" r="38" fill="url(#favDiscA)" />
+  <circle cx="256" cy="306" r="38" fill="url(#favHero)" />
 </svg>

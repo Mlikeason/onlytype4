@@ -28,7 +28,7 @@ export const MOOD_PROFILES: Record<MoodId, MoodProfile> = {
       'radial-gradient(circle at 50% 35%, rgba(164, 194, 214, 0.14) 0%, rgba(164, 194, 214, 0) 68%)',
     darkTint:
       'radial-gradient(circle at 50% 35%, rgba(120, 160, 195, 0.14) 0%, rgba(120, 160, 195, 0) 68%)',
-    recommendedAmbient: 'omm-drift',
+    recommendedAmbient: 'felt-piano',
   },
   warmth: {
     id: 'warmth',

@@ -8,6 +8,7 @@ import {
 
 export type AmbientTrackId =
   | 'off'
+  | 'felt-piano'
   | 'omm-drift'
   | 'midnight-rain'
   | 'distant-ocean'
@@ -24,6 +25,7 @@ export interface AmbientTrack {
 }
 
 export const AMBIENT_TRACKS: AmbientTrack[] = [
+  { id: 'felt-piano', name: 'Felt Piano', subtitle: 'Breathing minimalist melody & warm reverb' },
   { id: 'omm-drift', name: 'Omm Drift', subtitle: 'Warm suspended ambient drone' },
   { id: 'midnight-rain', name: 'Midnight Rain', subtitle: 'Soft rain & distant droplets' },
   { id: 'distant-ocean', name: 'Distant Ocean', subtitle: 'Slow rolling surf swells' },
@@ -154,6 +156,8 @@ class AmbientAudioEngine {
 
   private createTrackGraph(ctx: AudioContext, trackId: Exclude<AmbientTrackId, 'off'>): ActiveSoundGraph {
     switch (trackId) {
+      case 'felt-piano':
+        return this.buildFeltPiano(ctx);
       case 'omm-drift':
         return this.buildOmmDrift(ctx);
       case 'midnight-rain':
@@ -709,6 +713,260 @@ class AmbientAudioEngine {
       cleanup: () => {
         stopped = true;
         window.clearTimeout(timerId);
+      },
+    };
+  }
+
+  private buildFeltPiano(ctx: AudioContext): ActiveSoundGraph {
+    const bus = ctx.createGain();
+
+    // Lush stereo reverb
+    const reverb = ctx.createConvolver();
+    reverb.buffer = getReverbIR(ctx);
+    const wetGain = ctx.createGain();
+    wetGain.gain.value = 0.62;
+    const dryGain = ctx.createGain();
+    dryGain.gain.value = 0.36;
+
+    reverb.connect(wetGain);
+    wetGain.connect(bus);
+    dryGain.connect(bus);
+
+    // Subtle warm tape delay for floating sustain
+    const delay = ctx.createDelay(1.5);
+    delay.delayTime.value = 0.58;
+    const delayFilter = ctx.createBiquadFilter();
+    delayFilter.type = 'lowpass';
+    delayFilter.frequency.value = 920;
+    const delayFeedback = ctx.createGain();
+    delayFeedback.gain.value = 0.24;
+    const delayOut = ctx.createGain();
+    delayOut.gain.value = 0.18;
+
+    delay.connect(delayFilter);
+    delayFilter.connect(delayFeedback);
+    delayFeedback.connect(delay);
+    delayFilter.connect(delayOut);
+    delayOut.connect(reverb);
+    delayOut.connect(bus);
+
+    // Ultra-soft breathing warm pad floor (D3 + A2)
+    const padOsc1 = ctx.createOscillator();
+    const padOsc2 = ctx.createOscillator();
+    padOsc1.type = 'sine';
+    padOsc2.type = 'sine';
+    padOsc1.frequency.value = 146.83;
+    padOsc2.frequency.value = 110.0;
+    const padGain = ctx.createGain();
+    padGain.gain.value = 0.022;
+    const padLfo = ctx.createOscillator();
+    padLfo.type = 'sine';
+    padLfo.frequency.value = 0.06;
+    const padLfoDepth = ctx.createGain();
+    padLfoDepth.gain.value = 0.01;
+    padLfo.connect(padLfoDepth);
+    padLfoDepth.connect(padGain.gain);
+    padOsc1.connect(padGain);
+    padOsc2.connect(padGain);
+    padGain.connect(reverb);
+    padOsc1.start();
+    padOsc2.start();
+    padLfo.start();
+
+    let stopped = false;
+    const timers: number[] = [];
+
+    const playFeltNote = (
+      freq: number,
+      offsetSec: number,
+      velocity: number,
+      decaySec: number,
+      panVal: number
+    ) => {
+      if (stopped) return;
+      const t = ctx.currentTime + offsetSec;
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = panVal;
+
+      const noteFilter = ctx.createBiquadFilter();
+      noteFilter.type = 'lowpass';
+      noteFilter.Q.value = 0.7;
+      noteFilter.frequency.setValueAtTime(Math.min(2600, freq * 3.1), t);
+      noteFilter.frequency.exponentialRampToValueAtTime(
+        Math.max(180, freq * 1.32),
+        t + Math.min(1.4, decaySec * 0.45)
+      );
+
+      const noteGain = ctx.createGain();
+      noteGain.gain.setValueAtTime(0.0001, t);
+      noteGain.gain.linearRampToValueAtTime(0.14 * velocity, t + 0.018);
+      noteGain.gain.exponentialRampToValueAtTime(0.0001, t + decaySec);
+
+      // Fundamental + warm detuned triangle + gentle 2nd harmonic
+      const osc1 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.value = freq;
+      const g1 = ctx.createGain();
+      g1.gain.value = 0.72;
+
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.value = freq;
+      osc2.detune.value = 2.2;
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.22;
+
+      const osc3 = ctx.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.value = freq * 2;
+      const g3 = ctx.createGain();
+      g3.gain.setValueAtTime(0.14, t);
+      g3.gain.exponentialRampToValueAtTime(0.001, t + decaySec * 0.38);
+
+      osc1.connect(g1);
+      osc2.connect(g2);
+      osc3.connect(g3);
+      g1.connect(noteFilter);
+      g2.connect(noteFilter);
+      g3.connect(noteFilter);
+
+      noteFilter.connect(noteGain);
+      noteGain.connect(pan);
+      pan.connect(dryGain);
+      pan.connect(reverb);
+      pan.connect(delay);
+
+      osc1.start(t);
+      osc2.start(t);
+      osc3.start(t);
+      osc1.stop(t + decaySec + 0.08);
+      osc2.stop(t + decaySec + 0.08);
+      osc3.stop(t + decaySec + 0.08);
+
+      // Subtle wool-felt hammer thump
+      const thump = ctx.createBufferSource();
+      thump.buffer = getPinkNoiseBuffer(ctx);
+      const thumpLp = ctx.createBiquadFilter();
+      thumpLp.type = 'lowpass';
+      thumpLp.frequency.value = 250;
+      const thumpGain = ctx.createGain();
+      thumpGain.gain.setValueAtTime(0.0001, t);
+      thumpGain.gain.linearRampToValueAtTime(0.015 * velocity, t + 0.004);
+      thumpGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
+      thump.connect(thumpLp);
+      thumpLp.connect(thumpGain);
+      thumpGain.connect(pan);
+      thump.start(t, Math.random() * 2.5);
+      thump.stop(t + 0.035);
+    };
+
+    // Meditative Dmaj9 -> Bm9 -> Gmaj9 -> Asus4/A6 (~54 BPM, 4.4s per bar)
+    const bars: Array<{
+      bass: number;
+      arp: number[];
+      melodyA: Array<[number, number, number]>; // [offsetSec, freq, vel]
+      melodyB: Array<[number, number, number]>;
+    }> = [
+      {
+        // Bar 1: Dmaj9 (D3 - A3 - E4 - F#4)
+        bass: 146.83,
+        arp: [220.0, 329.63, 369.99],
+        melodyA: [
+          [1.65, 587.33, 0.74], // D5
+          [2.75, 554.37, 0.64], // C#5
+          [3.65, 440.0, 0.58],  // A4
+        ],
+        melodyB: [
+          [1.8, 369.99, 0.72],  // F#4
+          [3.05, 440.0, 0.68],  // A4
+        ],
+      },
+      {
+        // Bar 2: Bm9 (B2 - F#3 - C#4 - D4)
+        bass: 123.47,
+        arp: [185.0, 277.18, 293.66],
+        melodyA: [
+          [1.75, 369.99, 0.7],  // F#4
+          [3.15, 329.63, 0.6],  // E4
+        ],
+        melodyB: [
+          [1.6, 554.37, 0.7],   // C#5
+          [2.7, 493.88, 0.65],  // B4
+          [3.65, 369.99, 0.56], // F#4
+        ],
+      },
+      {
+        // Bar 3: Gmaj9 (G2 - D3 - A3 - B3)
+        bass: 98.0,
+        arp: [146.83, 220.0, 246.94],
+        melodyA: [
+          [1.6, 293.66, 0.68],  // D4
+          [2.65, 329.63, 0.65], // E4
+          [3.55, 369.99, 0.7],  // F#4
+        ],
+        melodyB: [
+          [1.9, 440.0, 0.72],   // A4
+          [3.25, 392.0, 0.62],  // G4
+        ],
+      },
+      {
+        // Bar 4: A6sus4 -> Aadd9 (A2 - E3 - B3 - C#4)
+        bass: 110.0,
+        arp: [164.81, 246.94, 277.18],
+        melodyA: [
+          [1.75, 329.63, 0.68], // E4
+          [3.1, 293.66, 0.55],  // D4 (gentle resolve breath)
+        ],
+        melodyB: [
+          [2.1, 440.0, 0.64],   // A4
+        ],
+      },
+    ];
+
+    let step = 0;
+    const barDurationMs = 4450;
+
+    const scheduleNextBar = () => {
+      if (stopped) return;
+      const barIdx = step % bars.length;
+      const cycle = Math.floor(step / bars.length);
+      const bar = bars[barIdx];
+      const rubato = () => (Math.random() - 0.5) * 0.04;
+
+      // Left hand warm bass + breathing arpeggio
+      playFeltNote(bar.bass, 0.04, 0.92, 5.4, -0.22);
+      bar.arp.forEach((freq, i) => {
+        const offset = 0.56 + i * 0.54 + rubato();
+        const pan = -0.1 + i * 0.08;
+        playFeltNote(freq, offset, 0.58 - i * 0.05, 4.1, pan);
+      });
+
+      // Right hand lyrical motif (alternates phrases + occasional quiet breath bar)
+      const isBreathBar = cycle % 3 === 2 && barIdx === 3;
+      if (!isBreathBar) {
+        const phrase = cycle % 2 === 0 ? bar.melodyA : bar.melodyB;
+        phrase.forEach(([offset, freq, vel]) => {
+          const pan = Math.min(0.28, Math.max(-0.05, (freq - 300) / 1100));
+          playFeltNote(freq, offset + rubato(), vel, 4.6, pan);
+        });
+      }
+
+      step++;
+      const jitterMs = (Math.random() - 0.5) * 90;
+      const id = window.setTimeout(scheduleNextBar, barDurationMs + jitterMs);
+      timers.push(id);
+    };
+
+    scheduleNextBar();
+
+    return {
+      bus,
+      cleanup: () => {
+        stopped = true;
+        timers.forEach((id) => window.clearTimeout(id));
+        try { padOsc1.stop(); } catch { /* noop */ }
+        try { padOsc2.stop(); } catch { /* noop */ }
+        try { padLfo.stop(); } catch { /* noop */ }
       },
     };
   }
