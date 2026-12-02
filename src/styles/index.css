@@ -40,13 +40,13 @@ body,
 }
 
 .app-shell.theme-mode-light {
-  --frame-border-faint: rgba(42, 47, 53, 0.065);
-  --frame-border-hover: rgba(42, 47, 53, 0.11);
+  --frame-border-faint: rgba(42, 47, 53, 0.14);
+  --frame-border-hover: rgba(42, 47, 53, 0.24);
 }
 
 .app-shell.theme-mode-dark {
-  --frame-border-faint: rgba(228, 231, 237, 0.07);
-  --frame-border-hover: rgba(228, 231, 237, 0.12);
+  --frame-border-faint: rgba(228, 231, 237, 0.15);
+  --frame-border-hover: rgba(228, 231, 237, 0.25);
 }
 
 .app-backdrop {
@@ -280,51 +280,41 @@ body,
   opacity: 0.65;
 }
 
-/* Top Brand Watermark */
-.top-brand {
-  position: fixed;
-  top: 26px;
-  left: 28px;
-  z-index: 15;
-  color: var(--logo-color);
-  transition: opacity 0.7s ease, transform 0.7s ease;
-  pointer-events: none;
-}
-
-.top-brand.is-hidden {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-
-.top-brand.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-  transition: opacity 0.26s ease, transform 0.26s ease;
-}
-
-/* Top-Right Quick AI Fix & Polish Bar (Frameless) */
-.top-quick-actions {
+/* Top-Left Logo & Quick Action Icons */
+.top-bar {
   position: fixed;
   top: 22px;
-  right: 26px;
+  left: 26px;
   z-index: 16;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px;
+  gap: 14px;
   transition: opacity 0.7s ease, transform 0.7s ease;
 }
 
-.top-quick-actions.is-hidden {
+.top-bar.is-hidden {
   opacity: 0;
   transform: translateY(-4px);
   pointer-events: none;
 }
 
-.top-quick-actions.is-visible {
+.top-bar.is-visible {
   opacity: 1;
   transform: translateY(0);
   transition: opacity 0.26s ease, transform 0.26s ease;
+}
+
+.top-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  color: var(--logo-color);
+  pointer-events: none;
+}
+
+.top-quick-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .top-quick-btn {
@@ -383,16 +373,26 @@ body,
   height: 100%;
   max-height: 820px;
   border-radius: 10px;
-  border: 1px dotted transparent;
-  transition: border-color 0.45s ease;
 }
 
-.editor-frame.is-awake {
-  border-color: var(--frame-border-faint);
+.editor-frame__border {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: var(--frame-border-faint);
+  opacity: 0;
+  transition: opacity 0.45s ease, color 0.35s ease;
 }
 
-.editor-frame.is-awake:hover {
-  border-color: var(--frame-border-hover);
+.editor-frame.is-awake .editor-frame__border {
+  opacity: 1;
+}
+
+.editor-frame.is-awake:hover .editor-frame__border {
+  color: var(--frame-border-hover);
 }
 
 .editor-textarea {
@@ -1598,14 +1598,14 @@ body,
   .mood-tint-layer,
   .paper-grain,
   .atmosphere-canvas,
-  .top-brand,
-  .top-quick-actions,
+  .top-bar,
   .control-rail-wrap,
   .bottom-whisper,
   .intro-veil,
   .nudge-whisper,
   .polish-whisper,
   .selection-polish-bar,
+  .editor-frame__border,
   .editor-resize-handle {
     display: none !important;
   }

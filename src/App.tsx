@@ -683,80 +683,80 @@ export const App: React.FC = () => {
       {entered && (
         <>
           <header
-            className={`top-brand ${
+            className={`top-bar ${
               uiAwake || activePopover !== null ? 'is-visible' : 'is-hidden'
             }`}
           >
-            <OnlyTypeLogo size={26} className="onlytype-logo-mark" />
-          </header>
+            <span className="top-brand-mark" aria-hidden="true">
+              <OnlyTypeLogo size={26} className="onlytype-logo-mark" />
+            </span>
 
-          <div
-            className={`top-quick-actions ${
-              uiAwake || activePopover !== null ? 'is-visible' : 'is-hidden'
-            }`}
-            onMouseDown={(e) => e.preventDefault()}
-            role="toolbar"
-            aria-label="Quick studio tools"
-          >
-            {prefs.ai.enabled && (
-              <>
-                <button
-                  type="button"
-                  className="top-quick-btn"
-                  disabled={!content.trim() || polishLoading}
-                  onClick={() => void handleTriggerPolish('typos')}
-                  title={selection ? t.topBar.fixSelectionTitle : t.topBar.fixPieceTitle}
-                  aria-label={selection ? t.topBar.fixSelectionTitle : t.topBar.fixPieceTitle}
-                >
-                  <IconFeather size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="top-quick-btn"
-                  disabled={!content.trim() || polishLoading}
-                  onClick={() => void handleTriggerPolish('rhythm')}
-                  title={
-                    selection ? t.topBar.polishSelectionTitle : t.topBar.polishPieceTitle
-                  }
-                  aria-label={
-                    selection ? t.topBar.polishSelectionTitle : t.topBar.polishPieceTitle
-                  }
-                >
-                  <IconSpark size={14} />
-                </button>
-                {polishUndoStack.length > 0 && (
+            <div
+              className="top-quick-actions"
+              onMouseDown={(e) => e.preventDefault()}
+              role="toolbar"
+              aria-label="Quick studio tools"
+            >
+              {prefs.ai.enabled && (
+                <>
                   <button
                     type="button"
                     className="top-quick-btn"
-                    onClick={handleUndoPolish}
-                    title={t.topBar.undoTitle}
-                    aria-label={t.topBar.undoTitle}
+                    disabled={!content.trim() || polishLoading}
+                    onClick={() => void handleTriggerPolish('typos')}
+                    title={selection ? t.topBar.fixSelectionTitle : t.topBar.fixPieceTitle}
+                    aria-label={selection ? t.topBar.fixSelectionTitle : t.topBar.fixPieceTitle}
                   >
-                    <IconUndo size={14} />
+                    <IconFeather size={14} />
                   </button>
-                )}
-              </>
-            )}
+                  <button
+                    type="button"
+                    className="top-quick-btn"
+                    disabled={!content.trim() || polishLoading}
+                    onClick={() => void handleTriggerPolish('rhythm')}
+                    title={
+                      selection ? t.topBar.polishSelectionTitle : t.topBar.polishPieceTitle
+                    }
+                    aria-label={
+                      selection ? t.topBar.polishSelectionTitle : t.topBar.polishPieceTitle
+                    }
+                  >
+                    <IconSpark size={14} />
+                  </button>
+                  {polishUndoStack.length > 0 && (
+                    <button
+                      type="button"
+                      className="top-quick-btn"
+                      onClick={handleUndoPolish}
+                      title={t.topBar.undoTitle}
+                      aria-label={t.topBar.undoTitle}
+                    >
+                      <IconUndo size={14} />
+                    </button>
+                  )}
+                </>
+              )}
 
-            <button
-              type="button"
-              className={`top-quick-btn ${effectiveMuted ? 'is-muted' : ''}`}
-              onClick={() => void handleToggleMute()}
-              title={effectiveMuted ? t.topBar.unmuteTitle : t.topBar.muteTitle}
-              aria-label={effectiveMuted ? t.topBar.unmuteTitle : t.topBar.muteTitle}
-            >
-              <IconVolume size={14} muted={effectiveMuted} />
-            </button>
-            <button
-              type="button"
-              className="top-quick-btn"
-              onClick={handleToggleLang}
-              title={t.topBar.switchLangTitle}
-              aria-label={t.topBar.switchLangTitle}
-            >
-              <IconGlobe size={14} />
-            </button>
-          </div>
+              <button
+                type="button"
+                className={`top-quick-btn ${effectiveMuted ? 'is-muted' : ''}`}
+                onClick={() => void handleToggleMute()}
+                title={effectiveMuted ? t.topBar.unmuteTitle : t.topBar.muteTitle}
+                aria-label={effectiveMuted ? t.topBar.unmuteTitle : t.topBar.muteTitle}
+              >
+                <IconVolume size={14} muted={effectiveMuted} />
+              </button>
+              <button
+                type="button"
+                className="top-quick-btn"
+                onClick={handleToggleLang}
+                title={t.topBar.switchLangTitle}
+                aria-label={t.topBar.switchLangTitle}
+              >
+                <IconGlobe size={14} />
+              </button>
+            </div>
+          </header>
 
           <Editor
             lang={lang}

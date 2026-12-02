@@ -182,7 +182,7 @@ export const STRINGS: Record<Language, UIStrings> = {
       cue: '戴上耳机，感受敲击',
       beginBtn: '开始写作',
       silentBtn: '',
-      hint: '点击或按 Enter 开始',
+      hint: '按回车开始',
     },
     editor: {
       placeholder: '从这里开始...',
@@ -357,7 +357,7 @@ export const STRINGS: Record<Language, UIStrings> = {
       cue: 'Put on headphones, feel every keystroke',
       beginBtn: 'Begin Writing',
       silentBtn: '',
-      hint: 'Click or press Enter to begin',
+      hint: 'Press Enter to begin',
     },
     editor: {
       placeholder: 'Just begin...',

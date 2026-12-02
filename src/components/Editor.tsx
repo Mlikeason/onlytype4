@@ -151,6 +151,20 @@ export const Editor: React.FC<EditorProps> = ({
         className={`editor-frame ${uiAwake ? 'is-awake' : ''}`}
         style={{ maxWidth: `${columnWidth}px` }}
       >
+        <svg className="editor-frame__border" aria-hidden="true">
+          <rect
+            width="100%"
+            height="100%"
+            rx="10"
+            ry="10"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            strokeDasharray="0.2 9"
+          />
+        </svg>
+
         <textarea
           ref={textareaRef}
           value={content}
