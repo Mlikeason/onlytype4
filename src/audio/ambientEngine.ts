@@ -16,7 +16,8 @@ export type AmbientTrackId =
   | 'alpine-wind'
   | 'warm-hearth'
   | 'crystal-bowls'
-  | 'summer-night';
+  | 'summer-night'
+  | 'dusk-reverie';
 
 export interface AmbientTrack {
   id: AmbientTrackId;
@@ -34,6 +35,7 @@ export const AMBIENT_TRACKS: AmbientTrack[] = [
   { id: 'warm-hearth', name: 'Warm Hearth', subtitle: 'Low ember glow & wood crackle' },
   { id: 'crystal-bowls', name: 'Crystal Bowls', subtitle: 'Meditative singing bowl harmonics' },
   { id: 'summer-night', name: 'Summer Night', subtitle: 'Balmy dusk & distant crickets' },
+  { id: 'dusk-reverie', name: 'Dusk Reverie', subtitle: 'Cinematic piano & warm orchestral swell' },
 ];
 
 interface ActiveSoundGraph {
@@ -48,6 +50,7 @@ class AmbientAudioEngine {
   private activeGraph: ActiveSoundGraph | null = null;
   private masterGain: GainNode | null = null;
   private switchSeq = 0;
+  private audioTrackCache = new Map<string, AudioBuffer>();
 
   private ensureMaster(ctx: AudioContext): GainNode {
     if (!this.masterGain) {
@@ -111,9 +114,28 @@ class AmbientAudioEngine {
       return;
     }
 
-    this.fadeOutActive(1.0);
+    let graph: ActiveSoundGraph;
+    if (trackId === 'dusk-reverie') {
+      try {
+        const buffer = await this.loadAudioBuffer(ctx, './audio/dusk-reverie.mp3');
+        if (seq !== this.switchSeq) {
+          return;
+        }
+        this.fadeOutActive(1.0);
+        graph = this.buildAudioBufferTrack(ctx, buffer);
+      } catch (err) {
+        console.warn('Failed to load ambient audio track:', err);
+        if (seq === this.switchSeq) {
+          this.currentTrackId = 'off';
+        }
+        return;
+      }
+    } else {
+      this.fadeOutActive(1.0);
+      graph = this.createTrackGraph(ctx, trackId);
+    }
+
     const master = this.ensureMaster(ctx);
-    const graph = this.createTrackGraph(ctx, trackId);
     graph.bus.connect(master);
 
     const now = ctx.currentTime;
@@ -154,7 +176,56 @@ class AmbientAudioEngine {
     this.fadeOutActive(0.4);
   }
 
-  private createTrackGraph(ctx: AudioContext, trackId: Exclude<AmbientTrackId, 'off'>): ActiveSoundGraph {
+  private async loadAudioBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer> {
+    const cached = this.audioTrackCache.get(url);
+    if (cached) {
+      return cached;
+    }
+
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status} loading ${url}`);
+    }
+    const arrayBuffer = await response.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(arrayBuffer);
+    this.audioTrackCache.set(url, decoded);
+    return decoded;
+  }
+
+  private buildAudioBufferTrack(ctx: AudioContext, buffer: AudioBuffer): ActiveSoundGraph {
+    const bus = ctx.createGain();
+    const trim = ctx.createGain();
+    trim.gain.value = 0.78;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.connect(trim);
+    trim.connect(bus);
+    src.start();
+
+    return {
+      bus,
+      cleanup: () => {
+        try {
+          src.stop();
+        } catch {
+          // Already stopped
+        }
+        try {
+          src.disconnect();
+          trim.disconnect();
+        } catch {
+          // Already disconnected
+        }
+      },
+    };
+  }
+
+  private createTrackGraph(
+    ctx: AudioContext,
+    trackId: Exclude<AmbientTrackId, 'off' | 'dusk-reverie'>
+  ): ActiveSoundGraph {
     switch (trackId) {
       case 'felt-piano':
         return this.buildFeltPiano(ctx);

@@ -334,6 +334,7 @@ export const STRINGS: Record<Language, UIStrings> = {
       'warm-hearth': { name: '壁炉微火', subtitle: '低沉炭火暖意与轻柔木爆声' },
       'crystal-bowls': { name: '水晶颂钵', subtitle: '空灵回荡的泛音共鸣' },
       'summer-night': { name: '夏夜虫鸣', subtitle: '微凉晚风与远处轻声虫吟' },
+      'dusk-reverie': { name: '暮光琴弦', subtitle: '温柔钢琴与暖色管弦的电影感长音' },
     },
     keystrokeProfiles: {
       'vintage-olivetti': { name: '经典 Olivetti', subtitle: '清脆机械敲击与压纸滚筒声' },
@@ -510,6 +511,7 @@ export const STRINGS: Record<Language, UIStrings> = {
       'warm-hearth': { name: 'Warm Hearth', subtitle: 'Low ember glow & wood crackle' },
       'crystal-bowls': { name: 'Crystal Bowls', subtitle: 'Meditative singing bowl harmonics' },
       'summer-night': { name: 'Summer Night', subtitle: 'Balmy dusk & distant crickets' },
+      'dusk-reverie': { name: 'Dusk Reverie', subtitle: 'Cinematic piano & warm orchestral swell' },
     },
     keystrokeProfiles: {
       'vintage-olivetti': { name: 'Vintage Olivetti', subtitle: 'Crisp mechanical keybar & platen click' },
