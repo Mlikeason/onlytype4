@@ -1,8 +1,10 @@
 import type { Language, WritingDocument } from '../types';
 
 export const DEFAULT_GOOGLE_CLIENT_ID =
-  ((import.meta as unknown as { env?: Record<string, string | undefined> }).env
-    ?.VITE_GOOGLE_CLIENT_ID ?? '').trim();
+  (
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+      ?.VITE_GOOGLE_CLIENT_ID ?? '749703499752-0qibll1oirhso9rsp9tucpq21e2v7p35.apps.googleusercontent.com'
+  ).trim();
 
 const CLIENT_ID_STORAGE_KEY = 'onlytype_gdrive_client_id_v1';
 const SESSION_STORAGE_KEY = 'onlytype_gdrive_session_v1';
