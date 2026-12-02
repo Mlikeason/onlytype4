@@ -30,14 +30,14 @@ import { OnlyTypeLogo } from './components/Logo';
 import { NudgeWhisper } from './components/NudgeWhisper';
 import { PolishWhisper } from './components/PolishWhisper';
 import type { CompanionTab } from './components/QuietCompanionPopover';
-import { useFolderSync } from './hooks/useFolderSync';
+import { useGoogleDriveSync } from './hooks/useGoogleDriveSync';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { STRINGS } from './i18n';
 import {
   mergeBackupDocuments,
   parseBackupJson,
   serializeBackupJson,
-} from './storage/folderSync';
+} from './storage/googleDriveSync';
 import { getThemeById } from './themes/backgrounds';
 import {
   FONT_OPTIONS,
@@ -171,13 +171,14 @@ export const App: React.FC = () => {
   const lastTypedAtRef = useRef<number>(0);
 
   const {
-    syncState: folderSyncState,
-    connectFolder,
-    reconnectFolder,
+    syncState: cloudSyncState,
+    setClientId,
+    connectGoogleDrive,
+    reconnectGoogleDrive,
     syncNow,
-    disconnectFolder,
+    disconnectGoogleDrive,
     markDocDeleted,
-  } = useFolderSync({
+  } = useGoogleDriveSync({
     documents,
     setDocuments,
     setActiveDocId,
@@ -871,11 +872,12 @@ export const App: React.FC = () => {
             onSaveReflectionToDraft={handleSaveReflectionToDraft}
             onTriggerPolish={(mode) => void handleTriggerPolish(mode)}
             onUndoPolish={handleUndoPolish}
-            folderSyncState={folderSyncState}
-            onConnectFolder={() => void connectFolder()}
-            onReconnectFolder={() => void reconnectFolder()}
+            cloudSyncState={cloudSyncState}
+            onSetClientId={setClientId}
+            onConnectGoogleDrive={(overrideId) => void connectGoogleDrive(overrideId)}
+            onReconnectGoogleDrive={() => void reconnectGoogleDrive()}
             onSyncNow={() => void syncNow()}
-            onDisconnectFolder={() => void disconnectFolder()}
+            onDisconnectGoogleDrive={disconnectGoogleDrive}
             onExportBackup={handleExportBackup}
             onImportBackup={handleImportBackup}
             onSelectTheme={(id: ThemeId) =>
@@ -921,15 +923,15 @@ export const App: React.FC = () => {
             aria-label={t.bottom.chars(content.length)}
           >
             <span>{content.length}</span>
-            {folderSyncState.status === 'syncing' && <span>· {t.bottom.syncing}</span>}
-            {folderSyncState.status === 'connected' && <span>· {t.bottom.synced}</span>}
-            {folderSyncState.status === 'needs-permission' && (
+            {cloudSyncState.status === 'syncing' && <span>· {t.bottom.driveSyncing}</span>}
+            {cloudSyncState.status === 'connected' && <span>· {t.bottom.driveSynced}</span>}
+            {cloudSyncState.status === 'needs-reauth' && (
               <button
                 type="button"
                 className="bottom-whisper__btn"
-                onClick={() => void reconnectFolder()}
+                onClick={() => void reconnectGoogleDrive()}
               >
-                · {t.bottom.reconnectSync(folderSyncState.folderName ?? 'OnlyType')}
+                · {t.bottom.reconnectDrive}
               </button>
             )}
           </footer>
@@ -939,14 +941,14 @@ export const App: React.FC = () => {
             open={draftsOpen}
             documents={documents}
             activeDocId={activeDoc?.id ?? ''}
-            syncState={folderSyncState}
+            syncState={cloudSyncState}
             onClose={() => setDraftsOpen(false)}
             onSelectDoc={(id) => setActiveDocId(id)}
             onCreateDoc={handleNewDocument}
             onDeleteDoc={handleDeleteDocument}
             onOpenSync={() => setActivePopover('sync')}
             onSyncNow={() => void syncNow()}
-            onReconnectSync={() => void reconnectFolder()}
+            onReconnectSync={() => void reconnectGoogleDrive()}
           />
         </>
       )}

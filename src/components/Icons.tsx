@@ -183,14 +183,21 @@ export const IconGlobe: React.FC<IconProps> = ({ size = 14, className }) => (
   </svg>
 );
 
-export const IconCloudSync: React.FC<IconProps> = ({ size = 18, className }) => (
-  <svg {...baseProps(size, className)}>
-    <path d="M7.5 18h9.2a3.8 3.8 0 0 0 .5-7.55A5.5 5.5 0 0 0 6.5 9.2 4.2 4.2 0 0 0 7.5 18z" />
-  </svg>
-);
-
 export const IconFolder: React.FC<IconProps> = ({ size = 15, className }) => (
   <svg {...baseProps(size, className)}>
     <path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.2l1.6 1.8H19a1.5 1.5 0 0 1 1.5 1.5v8.7A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5V7z" />
+  </svg>
+);
+
+export const IconGoogleDrive: React.FC<IconProps> = ({ size = 18, className }) => (
+  <svg {...baseProps(size, className)}>
+    <path d="M9.4 4.5h5.2l5.9 10.2-2.6 4.5H6.1l-2.6-4.5L9.4 4.5z" />
+    <path d="M6.1 19.2l5.9-10.2M12 9l5.9 10.2M3.5 14.7h17" />
+  </svg>
+);
+
+export const IconExternalLink: React.FC<IconProps> = ({ size = 12, className }) => (
+  <svg {...baseProps(size, className)}>
+    <path d="M14 5h5v5M19 5l-8.5 8.5M18 13.5V18a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 18V8A1.5 1.5 0 0 1 6.5 6.5H11" />
   </svg>
 );

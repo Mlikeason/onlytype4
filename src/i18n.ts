@@ -82,24 +82,29 @@ export interface UIStrings {
   sync: {
     title: string;
     statuses: {
-      unsupported: string;
       disconnected: string;
-      'needs-permission': string;
+      connecting: string;
+      'needs-reauth': string;
       connected: string;
       syncing: string;
       error: string;
     };
     disconnectedHint: string;
-    chooseFolderBtn: string;
-    needsPermissionHint: string;
-    restorePermissionBtn: string;
-    changeFolderBtn: string;
-    disconnectBtn: string;
+    connectBtn: string;
+    saveAndConnectBtn: string;
+    editClientIdBtn: string;
+    cancelEditBtn: string;
+    clientIdLabel: string;
+    clientIdPlaceholder: string;
+    setupGuide: (origin: string) => string;
+    needsReauthHint: string;
+    reconnectBtn: string;
+    signOutBtn: string;
     syncNowBtn: string;
+    openInDrive: string;
     syncedCount: (n: number) => string;
     lastSyncedLabel: string;
     neverSynced: string;
-    unsupportedHint: string;
     backupSectionTitle: string;
     exportBackupBtn: string;
     importBackupBtn: string;
@@ -183,9 +188,9 @@ export interface UIStrings {
   drafts: {
     title: string;
     subtitle: string;
-    syncedTo: (folder: string) => string;
-    reconnectSync: (folder: string) => string;
-    setupSync: string;
+    syncedToDrive: (email: string) => string;
+    reconnectDrive: string;
+    connectDrive: string;
     newPiece: string;
     close: string;
     untitled: string;
@@ -198,9 +203,9 @@ export interface UIStrings {
     chars: (n: number) => string;
     minRead: (m: number) => string;
     savedLocally: string;
-    synced: string;
-    syncing: string;
-    reconnectSync: (folder: string) => string;
+    driveSynced: string;
+    driveSyncing: string;
+    reconnectDrive: string;
   };
   themes: Record<ThemeId, { name: string; tagline: string }>;
   fontCategories: Record<FontFamilyId, string>;
@@ -249,33 +254,38 @@ export const STRINGS: Record<Language, UIStrings> = {
       companionPure: '静默助手（纯净模式）',
       newPiece: '新建空白稿',
       drafts: '本地草稿箱',
-      cloudSync: '云盘同步',
+      cloudSync: 'Google Drive 同步',
       exportImport: '导出与导入',
     },
     sync: {
-      title: '云盘文件夹同步',
+      title: 'Google Drive',
       statuses: {
-        unsupported: '暂不支持',
         disconnected: '未连接',
-        'needs-permission': '需恢复权限',
+        connecting: '连接中...',
+        'needs-reauth': '需重新授权',
         connected: '已连接',
         syncing: '同步中...',
         error: '异常',
       },
       disconnectedHint:
-        '选择你本机的 iCloud Drive、Google Drive 或 OneDrive 同步目录，之后写字将自动落盘为纯 .md 文件并跨设备同步。',
-      chooseFolderBtn: '选择云盘同步文件夹',
-      needsPermissionHint: '出于安全策略，重新打开页面后需点击一次恢复对该目录的读写授权。',
-      restorePermissionBtn: '恢复同步权限',
-      changeFolderBtn: '更换文件夹',
-      disconnectBtn: '断开',
+        '直连你的 Google Drive，在云端自动创建「OnlyType」文件夹并双向同步所有 .md 文稿，电脑、手机和所有浏览器均可实时互通。',
+      connectBtn: '连接 Google Drive',
+      saveAndConnectBtn: '保存并连接 Google Drive',
+      editClientIdBtn: '修改 Client ID',
+      cancelEditBtn: '取消',
+      clientIdLabel: 'Google OAuth Client ID',
+      clientIdPlaceholder: 'xxxx.apps.googleusercontent.com',
+      setupGuide: (origin) =>
+        `获取方法：Google Cloud Console 启用 Google Drive API → 创建「Web 应用」OAuth 客户端 ID，并在「已获授权的 JavaScript 来源」填入 ${origin}`,
+      needsReauthHint: 'Google 登录凭证已过期，点一次即可恢复自动同步。',
+      reconnectBtn: '重新授权 Google Drive',
+      signOutBtn: '退出账号',
       syncNowBtn: '立即同步',
+      openInDrive: '在 Google Drive 中打开',
       syncedCount: (n) => `${n} 篇已同步`,
       lastSyncedLabel: '上次同步：',
       neverSynced: '尚未同步',
-      unsupportedHint:
-        '当前浏览器不支持持久化文件夹读写权限，建议使用桌面端 Chrome、Edge 或 Arc 开启云盘实时同步；或使用下方备份手动转移文稿。',
-      backupSectionTitle: '整库备份（Safari / 移动端可用）',
+      backupSectionTitle: '离线整库备份',
       exportBackupBtn: '导出全部备份 (.json)',
       importBackupBtn: '导入备份恢复 (.json)',
       backupNoticeImported: (added, updated) => `已导入备份：新增 ${added} 篇，更新 ${updated} 篇。`,
@@ -358,9 +368,9 @@ export const STRINGS: Record<Language, UIStrings> = {
     drafts: {
       title: '草稿箱',
       subtitle: '仅保存在当前浏览器本地',
-      syncedTo: (folder) => `已双向同步至「${folder}」`,
-      reconnectSync: (folder) => `已绑定「${folder}」· 点击恢复同步`,
-      setupSync: '绑定云盘同步',
+      syncedToDrive: (email) => `已同步至 Google Drive（${email}）`,
+      reconnectDrive: 'Google Drive 需重新授权 · 点击恢复',
+      connectDrive: '连接 Google Drive',
       newPiece: '新建文稿',
       close: '关闭',
       untitled: '未命名随笔',
@@ -373,9 +383,9 @@ export const STRINGS: Record<Language, UIStrings> = {
       chars: (n) => `${n} 字符`,
       minRead: (m) => `约 ${m} 分钟读完`,
       savedLocally: '已本地保存',
-      synced: '已同步',
-      syncing: '同步中...',
-      reconnectSync: (folder) => `恢复「${folder}」同步`,
+      driveSynced: 'Google Drive 已同步',
+      driveSyncing: 'Google Drive 同步中...',
+      reconnectDrive: '恢复 Google Drive 同步',
     },
     themes: {
       'white-mist': { name: '白雾晨光', tagline: '经典柔和珍珠白地平线' },
@@ -462,34 +472,38 @@ export const STRINGS: Record<Language, UIStrings> = {
       companionPure: 'Quiet Companion (Pure Mode)',
       newPiece: 'New Piece',
       drafts: 'Drafts',
-      cloudSync: 'Cloud Sync',
+      cloudSync: 'Google Drive',
       exportImport: 'Export & Import',
     },
     sync: {
-      title: 'Cloud Folder Sync',
+      title: 'Google Drive',
       statuses: {
-        unsupported: 'Unsupported',
         disconnected: 'Not Linked',
-        'needs-permission': 'Permission Needed',
+        connecting: 'Connecting...',
+        'needs-reauth': 'Reconnect Needed',
         connected: 'Connected',
         syncing: 'Syncing...',
         error: 'Error',
       },
       disconnectedHint:
-        'Link a folder inside iCloud Drive, Google Drive, or OneDrive. Every piece auto-saves as plain .md files across devices.',
-      chooseFolderBtn: 'Choose Cloud Folder',
-      needsPermissionHint:
-        'For privacy, browsers pause folder write access across restarts. Click once to resume.',
-      restorePermissionBtn: 'Restore Folder Access',
-      changeFolderBtn: 'Change Folder',
-      disconnectBtn: 'Disconnect',
+        'Link directly to your Google Drive. Creates an "OnlyType" folder and keeps your .md pieces synced across all devices and browsers.',
+      connectBtn: 'Connect Google Drive',
+      saveAndConnectBtn: 'Save & Connect Google Drive',
+      editClientIdBtn: 'Edit Client ID',
+      cancelEditBtn: 'Cancel',
+      clientIdLabel: 'Google OAuth Client ID',
+      clientIdPlaceholder: 'xxxx.apps.googleusercontent.com',
+      setupGuide: (origin) =>
+        `Setup: Enable Google Drive API in Google Cloud Console → create a Web Application OAuth Client ID and add ${origin} to Authorized JavaScript origins.`,
+      needsReauthHint: 'Google session expired. Click once to resume automatic sync.',
+      reconnectBtn: 'Reconnect Google Drive',
+      signOutBtn: 'Sign Out',
       syncNowBtn: 'Sync Now',
+      openInDrive: 'Open in Google Drive',
       syncedCount: (n) => `${n} ${n === 1 ? 'piece synced' : 'pieces synced'}`,
       lastSyncedLabel: 'Synced ',
       neverSynced: 'Not synced yet',
-      unsupportedHint:
-        'This browser does not support persistent folder sync. Use desktop Chrome, Edge, or Arc for automatic cloud folder sync, or use JSON backups below.',
-      backupSectionTitle: 'Full Library Backup (Safari / Mobile)',
+      backupSectionTitle: 'Offline Backup',
       exportBackupBtn: 'Export All Backup (.json)',
       importBackupBtn: 'Import Backup (.json)',
       backupNoticeImported: (added, updated) =>
@@ -573,9 +587,9 @@ export const STRINGS: Record<Language, UIStrings> = {
     drafts: {
       title: 'Drafts',
       subtitle: 'Stored privately in this browser',
-      syncedTo: (folder) => `Synced with "${folder}"`,
-      reconnectSync: (folder) => `Linked "${folder}" · Click to resume`,
-      setupSync: 'Link cloud folder',
+      syncedToDrive: (email) => `Synced to Google Drive (${email})`,
+      reconnectDrive: 'Google Drive session expired · Click to resume',
+      connectDrive: 'Connect Google Drive',
       newPiece: 'New Piece',
       close: 'Close',
       untitled: 'Untitled Piece',
@@ -588,9 +602,9 @@ export const STRINGS: Record<Language, UIStrings> = {
       chars: (n) => `${n} chars`,
       minRead: (m) => `${m} min read`,
       savedLocally: 'Saved locally',
-      synced: 'Synced',
-      syncing: 'Syncing...',
-      reconnectSync: (folder) => `Resume "${folder}" sync`,
+      driveSynced: 'Google Drive synced',
+      driveSyncing: 'Syncing to Google Drive...',
+      reconnectDrive: 'Resume Google Drive sync',
     },
     themes: {
       'white-mist': { name: 'White Mist', tagline: 'Signature pale pearl horizon' },

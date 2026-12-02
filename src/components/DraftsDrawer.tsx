@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { countWords, formatRelativeTime, STRINGS } from '../i18n';
-import type { FolderSyncState, Language, WritingDocument } from '../types';
+import type { CloudSyncState, Language, WritingDocument } from '../types';
 import { IconClose, IconNewDoc, IconRefresh, IconTrash } from './Icons';
 
 interface DraftsDrawerProps {
@@ -8,7 +8,7 @@ interface DraftsDrawerProps {
   open: boolean;
   documents: WritingDocument[];
   activeDocId: string;
-  syncState: FolderSyncState;
+  syncState: CloudSyncState;
   onClose: () => void;
   onSelectDoc: (id: string) => void;
   onCreateDoc: () => void;
@@ -71,17 +71,17 @@ export const DraftsDrawer: React.FC<DraftsDrawerProps> = ({
             <h2 className="drafts-drawer__title">{t.title}</h2>
             {syncState.status === 'connected' || syncState.status === 'syncing' ? (
               <p className="drafts-drawer__sub">
-                {t.syncedTo(syncState.folderName ?? 'OnlyType')}
+                {t.syncedToDrive(syncState.userEmail ?? 'Google Drive')}
               </p>
-            ) : syncState.status === 'needs-permission' ? (
+            ) : syncState.status === 'needs-reauth' ? (
               <button
                 type="button"
                 className="drafts-drawer__sync-link"
                 onClick={onReconnectSync}
               >
-                {t.reconnectSync(syncState.folderName ?? 'OnlyType')}
+                {t.reconnectDrive}
               </button>
-            ) : syncState.status === 'disconnected' || syncState.status === 'error' ? (
+            ) : (
               <p className="drafts-drawer__sub">
                 {t.subtitle} ·{' '}
                 <button
@@ -92,11 +92,9 @@ export const DraftsDrawer: React.FC<DraftsDrawerProps> = ({
                     onOpenSync();
                   }}
                 >
-                  {t.setupSync}
+                  {t.connectDrive}
                 </button>
               </p>
-            ) : (
-              <p className="drafts-drawer__sub">{t.subtitle}</p>
             )}
           </div>
           <div className="drafts-drawer__actions">

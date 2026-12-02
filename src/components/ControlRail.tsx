@@ -8,7 +8,7 @@ import {
   FONT_OPTIONS,
   FONT_SIZES,
   type AiSettings,
-  type FolderSyncState,
+  type CloudSyncState,
   type FontFamilyId,
   type Language,
   type PolishMode,
@@ -22,17 +22,17 @@ import {
   IconAmbientSound,
   IconAtmosphere,
   IconCheck,
-  IconCloudSync,
   IconDrafts,
   IconExport,
   IconFullscreen,
+  IconGoogleDrive,
   IconNewDoc,
   IconSpark,
   IconTypewriter,
   IconTypography,
   IconVolume,
 } from './Icons';
-import { FolderSyncPopover } from './FolderSyncPopover';
+import { GoogleDriveSyncPopover } from './GoogleDriveSyncPopover';
 import {
   QuietCompanionPopover,
   type CompanionTab,
@@ -75,11 +75,12 @@ interface ControlRailProps {
   onSaveReflectionToDraft: (res: ReflectionResult, useTitle: boolean) => void;
   onTriggerPolish: (mode: PolishMode) => void;
   onUndoPolish: () => void;
-  folderSyncState: FolderSyncState;
-  onConnectFolder: () => void;
-  onReconnectFolder: () => void;
+  cloudSyncState: CloudSyncState;
+  onSetClientId: (clientId: string) => void;
+  onConnectGoogleDrive: (overrideClientId?: string) => void;
+  onReconnectGoogleDrive: () => void;
   onSyncNow: () => void;
-  onDisconnectFolder: () => void;
+  onDisconnectGoogleDrive: () => void;
   onExportBackup: () => void;
   onImportBackup: (file: File) => string | null | Promise<string | null>;
   onSelectTheme: (id: ThemeId) => void;
@@ -125,11 +126,12 @@ export const ControlRail: React.FC<ControlRailProps> = ({
   onSaveReflectionToDraft,
   onTriggerPolish,
   onUndoPolish,
-  folderSyncState,
-  onConnectFolder,
-  onReconnectFolder,
+  cloudSyncState,
+  onSetClientId,
+  onConnectGoogleDrive,
+  onReconnectGoogleDrive,
   onSyncNow,
-  onDisconnectFolder,
+  onDisconnectGoogleDrive,
   onExportBackup,
   onImportBackup,
   onSelectTheme,
@@ -427,13 +429,14 @@ export const ControlRail: React.FC<ControlRailProps> = ({
           )}
 
           {activePopover === 'sync' && (
-            <FolderSyncPopover
+            <GoogleDriveSyncPopover
               lang={lang}
-              syncState={folderSyncState}
-              onConnectFolder={onConnectFolder}
-              onReconnectFolder={onReconnectFolder}
+              syncState={cloudSyncState}
+              onSetClientId={onSetClientId}
+              onConnectGoogleDrive={onConnectGoogleDrive}
+              onReconnectGoogleDrive={onReconnectGoogleDrive}
               onSyncNow={onSyncNow}
-              onDisconnectFolder={onDisconnectFolder}
+              onDisconnectGoogleDrive={onDisconnectGoogleDrive}
               onExportBackup={onExportBackup}
               onImportBackup={onImportBackup}
             />
@@ -597,18 +600,17 @@ export const ControlRail: React.FC<ControlRailProps> = ({
           onHover={setHoveredBtn}
           id="sync"
           dot={
-            folderSyncState.status === 'connected'
+            cloudSyncState.status === 'connected'
               ? 'ok'
-              : folderSyncState.status === 'syncing'
+              : cloudSyncState.status === 'syncing' || cloudSyncState.status === 'connecting'
                 ? 'ok-pulse'
-                : folderSyncState.status === 'needs-permission' ||
-                    folderSyncState.status === 'error'
+                : cloudSyncState.status === 'needs-reauth' || cloudSyncState.status === 'error'
                   ? 'warn-pulse'
                   : undefined
           }
           onClick={() => togglePopover('sync')}
         >
-          <IconCloudSync />
+          <IconGoogleDrive />
         </RailButton>
 
         <RailButton

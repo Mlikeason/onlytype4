@@ -75,19 +75,24 @@ export interface WritingDocument {
   tags?: string[];
   reflection?: string;
   syncFilename?: string;
+  driveFileId?: string;
 }
 
-export type FolderSyncStatus =
-  | 'unsupported'
+export type CloudSyncStatus =
   | 'disconnected'
-  | 'needs-permission'
+  | 'connecting'
+  | 'needs-reauth'
   | 'connected'
   | 'syncing'
   | 'error';
 
-export interface FolderSyncState {
-  status: FolderSyncStatus;
-  folderName: string | null;
+export interface CloudSyncState {
+  status: CloudSyncStatus;
+  clientId: string;
+  userEmail: string | null;
+  userName: string | null;
+  folderId: string | null;
+  folderName: string;
   lastSyncedAt: number | null;
   syncedCount: number;
   error: string | null;
