@@ -1,20 +1,12 @@
-import {
-  ensureAudioReady,
-  getPinkNoiseBuffer,
-  getReverbIR,
-  getWhiteNoiseBuffer,
-} from './audioContext';
+import { ensureAudioReady, getWhiteNoiseBuffer } from './audioContext';
 
 export type KeystrokeProfileId =
   | 'off'
   | 'vintage-olivetti'
   | 'remington-heavy'
-  | 'omm-drop'
-  | 'wooden-kalimba'
-  | 'creamy-thock'
-  | 'crisp-clicky'
-  | 'pencil-paper'
-  | 'zen-chimes';
+  | 'underwood-crisp'
+  | 'royal-portable'
+  | 'hermes-precision';
 
 export interface KeystrokeProfile {
   id: KeystrokeProfileId;
@@ -23,62 +15,88 @@ export interface KeystrokeProfile {
 }
 
 export const KEYSTROKE_PROFILES: KeystrokeProfile[] = [
-  { id: 'vintage-olivetti', name: 'Vintage Olivetti', subtitle: 'Crisp mechanical keybar & return bell' },
-  { id: 'remington-heavy', name: 'Remington Heavy', subtitle: 'Weighty cast-iron strike & brass bell' },
-  { id: 'omm-drop', name: 'Omm Droplets', subtitle: 'Organic water-drop pentatonic taps' },
-  { id: 'wooden-kalimba', name: 'Wooden Kalimba', subtitle: 'Warm hollow wood & thumb piano' },
-  { id: 'creamy-thock', name: 'Soft Mechanical', subtitle: 'Velvety lubed tactile thock' },
-  { id: 'crisp-clicky', name: 'Crisp Clicky', subtitle: 'Bright precision click-switch snap' },
-  { id: 'pencil-paper', name: 'Pencil & Paper', subtitle: 'Delicate graphite brush on cotton' },
-  { id: 'zen-chimes', name: 'Zen Chimes', subtitle: 'Ethereal micro-bells in reverb' },
+  {
+    id: 'vintage-olivetti',
+    name: 'Vintage Olivetti',
+    subtitle: 'Crisp mechanical keybar & return bell',
+  },
+  {
+    id: 'remington-heavy',
+    name: 'Remington Heavy',
+    subtitle: 'Weighty cast-iron strike & brass bell',
+  },
+  {
+    id: 'underwood-crisp',
+    name: 'Underwood No. 5',
+    subtitle: 'Sharp steel snap & bright platen clack',
+  },
+  {
+    id: 'royal-portable',
+    name: 'Royal Portable',
+    subtitle: 'Snappy compact keys & crisp rebound',
+  },
+  {
+    id: 'hermes-precision',
+    name: 'Hermes 3000',
+    subtitle: 'Swiss-precision glassy click & crisp ping',
+  },
 ];
 
-export type KeyKind = 'char' | 'space' | 'enter' | 'backspace';
+export function isValidKeystrokeProfile(id: string): id is KeystrokeProfileId {
+  return id === 'off' || KEYSTROKE_PROFILES.some((p) => p.id === id);
+}
 
-const PENTATONIC = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
-const ZEN_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+export type KeyKind = 'char' | 'space' | 'enter' | 'backspace';
 
 class KeystrokeAudioEngine {
   private profile: KeystrokeProfileId = 'vintage-olivetti';
   private volume = 0.65;
+  private muted = false;
   private masterGain: GainNode | null = null;
-  private reverbNode: ConvolverNode | null = null;
-  private noteIndex = 0;
 
   private getOutputBus(ctx: AudioContext): GainNode {
     if (!this.masterGain || this.masterGain.context !== ctx) {
       this.masterGain = ctx.createGain();
-      this.masterGain.gain.setValueAtTime(this.volume, ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(
+        this.muted ? 0 : this.volume,
+        ctx.currentTime
+      );
       this.masterGain.connect(ctx.destination);
     }
     return this.masterGain;
   }
 
-  private getReverb(ctx: AudioContext, out: GainNode): ConvolverNode {
-    if (!this.reverbNode || this.reverbNode.context !== ctx) {
-      this.reverbNode = ctx.createConvolver();
-      this.reverbNode.buffer = getReverbIR(ctx);
-      const revGain = ctx.createGain();
-      revGain.gain.value = 0.35;
-      this.reverbNode.connect(revGain);
-      revGain.connect(out);
-    }
-    return this.reverbNode;
-  }
-
   public setProfile(profileId: KeystrokeProfileId): void {
-    this.profile = profileId;
+    this.profile = isValidKeystrokeProfile(profileId)
+      ? profileId
+      : 'vintage-olivetti';
   }
 
   public getProfile(): KeystrokeProfileId {
     return this.profile;
   }
 
+  public setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.masterGain) {
+      const ctx = this.masterGain.context;
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : this.volume,
+        ctx.currentTime,
+        0.02
+      );
+    }
+  }
+
   public setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
     if (this.masterGain) {
       const ctx = this.masterGain.context;
-      this.masterGain.gain.setTargetAtTime(this.volume, ctx.currentTime, 0.02);
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : this.volume,
+        ctx.currentTime,
+        0.02
+      );
     }
   }
 
@@ -86,8 +104,15 @@ class KeystrokeAudioEngine {
     return this.volume;
   }
 
-  public async play(kind: KeyKind = 'char', overrideProfile?: KeystrokeProfileId): Promise<void> {
-    const active = overrideProfile ?? this.profile;
+  public async play(
+    kind: KeyKind = 'char',
+    overrideProfile?: KeystrokeProfileId
+  ): Promise<void> {
+    if (this.muted) return;
+    const requested = overrideProfile ?? this.profile;
+    const active = isValidKeystrokeProfile(requested)
+      ? requested
+      : 'vintage-olivetti';
     if (active === 'off' || this.volume <= 0.001) return;
 
     const ctx = await ensureAudioReady();
@@ -101,23 +126,14 @@ class KeystrokeAudioEngine {
       case 'remington-heavy':
         this.playRemington(ctx, out, kind, jitter);
         break;
-      case 'omm-drop':
-        this.playOmmDrop(ctx, out, kind, jitter);
+      case 'underwood-crisp':
+        this.playUnderwoodCrisp(ctx, out, kind, jitter);
         break;
-      case 'wooden-kalimba':
-        this.playWoodenKalimba(ctx, out, kind, jitter);
+      case 'royal-portable':
+        this.playRoyalPortable(ctx, out, kind, jitter);
         break;
-      case 'creamy-thock':
-        this.playCreamyThock(ctx, out, kind, jitter);
-        break;
-      case 'crisp-clicky':
-        this.playCrispClicky(ctx, out, kind, jitter);
-        break;
-      case 'pencil-paper':
-        this.playPencilPaper(ctx, out, kind, jitter);
-        break;
-      case 'zen-chimes':
-        this.playZenChimes(ctx, out, kind, jitter);
+      case 'hermes-precision':
+        this.playHermesPrecision(ctx, out, kind, jitter);
         break;
     }
   }
@@ -141,11 +157,10 @@ class KeystrokeAudioEngine {
     filterType: BiquadFilterType,
     freq: number,
     q: number,
-    gainPeak: number,
-    usePink = false
+    gainPeak: number
   ): void {
     const src = ctx.createBufferSource();
-    src.buffer = usePink ? getPinkNoiseBuffer(ctx) : getWhiteNoiseBuffer(ctx);
+    src.buffer = getWhiteNoiseBuffer(ctx);
     const filter = ctx.createBiquadFilter();
     filter.type = filterType;
     filter.frequency.value = freq;
@@ -153,7 +168,7 @@ class KeystrokeAudioEngine {
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, when);
-    g.gain.linearRampToValueAtTime(gainPeak, when + 0.002);
+    g.gain.linearRampToValueAtTime(gainPeak, when + 0.0015);
     g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
 
     src.connect(filter);
@@ -164,31 +179,47 @@ class KeystrokeAudioEngine {
     src.stop(when + duration + 0.01);
   }
 
-  private playOlivetti(ctx: AudioContext, out: GainNode, kind: KeyKind, jitter: number): void {
+  private playBell(
+    ctx: AudioContext,
+    out: AudioNode,
+    when: number,
+    freq1: number,
+    freq2: number,
+    gainPeak: number,
+    decay: number
+  ): void {
+    const bell1 = ctx.createOscillator();
+    const bell2 = ctx.createOscillator();
+    const g = ctx.createGain();
+    bell1.type = 'sine';
+    bell2.type = 'sine';
+    bell1.frequency.value = freq1;
+    bell2.frequency.value = freq2;
+
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(gainPeak, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + decay);
+
+    bell1.connect(g);
+    bell2.connect(g);
+    g.connect(out);
+    bell1.start(when);
+    bell2.start(when);
+    bell1.stop(when + decay + 0.03);
+    bell2.stop(when + decay + 0.03);
+  }
+
+  private playOlivetti(
+    ctx: AudioContext,
+    out: GainNode,
+    kind: KeyKind,
+    jitter: number
+  ): void {
     const now = ctx.currentTime;
 
     if (kind === 'enter') {
-      // Metallic carriage return zip + classic bell ding!
       this.playNoiseBurst(ctx, out, now, 0.11, 'bandpass', 1400, 1.8, 0.25);
-      const bell1 = ctx.createOscillator();
-      const bell2 = ctx.createOscillator();
-      const g = ctx.createGain();
-      bell1.type = 'sine';
-      bell2.type = 'sine';
-      bell1.frequency.value = 2180 * jitter;
-      bell2.frequency.value = 4390 * jitter;
-
-      g.gain.setValueAtTime(0.0001, now + 0.02);
-      g.gain.linearRampToValueAtTime(0.16, now + 0.024);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
-
-      bell1.connect(g);
-      bell2.connect(g);
-      g.connect(out);
-      bell1.start(now + 0.02);
-      bell2.start(now + 0.02);
-      bell1.stop(now + 0.58);
-      bell2.stop(now + 0.58);
+      this.playBell(ctx, out, now + 0.02, 2180 * jitter, 4390 * jitter, 0.16, 0.53);
       return;
     }
 
@@ -213,7 +244,6 @@ class KeystrokeAudioEngine {
       return;
     }
 
-    // Standard mechanical keybar strike + platen snap
     this.playNoiseBurst(ctx, out, now, 0.025, 'bandpass', 2600 * jitter, 1.6, 0.32);
     this.playNoiseBurst(ctx, out, now + 0.005, 0.035, 'bandpass', 950 * jitter, 1.2, 0.22);
     const body = ctx.createOscillator();
@@ -229,30 +259,17 @@ class KeystrokeAudioEngine {
     body.stop(now + 0.032);
   }
 
-  private playRemington(ctx: AudioContext, out: GainNode, kind: KeyKind, jitter: number): void {
+  private playRemington(
+    ctx: AudioContext,
+    out: GainNode,
+    kind: KeyKind,
+    jitter: number
+  ): void {
     const now = ctx.currentTime;
 
     if (kind === 'enter') {
       this.playNoiseBurst(ctx, out, now, 0.14, 'bandpass', 950, 1.5, 0.3);
-      const bell = ctx.createOscillator();
-      const harmonic = ctx.createOscillator();
-      const g = ctx.createGain();
-      bell.type = 'sine';
-      harmonic.type = 'sine';
-      bell.frequency.value = 1760 * jitter;
-      harmonic.frequency.value = 3520 * jitter;
-
-      g.gain.setValueAtTime(0.0001, now + 0.025);
-      g.gain.linearRampToValueAtTime(0.18, now + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
-
-      bell.connect(g);
-      harmonic.connect(g);
-      g.connect(out);
-      bell.start(now + 0.025);
-      harmonic.start(now + 0.025);
-      bell.stop(now + 0.68);
-      harmonic.stop(now + 0.68);
+      this.playBell(ctx, out, now + 0.025, 1760 * jitter, 3520 * jitter, 0.18, 0.63);
       return;
     }
 
@@ -281,208 +298,139 @@ class KeystrokeAudioEngine {
     punch.stop(now + 0.055);
   }
 
-  private playOmmDrop(ctx: AudioContext, out: GainNode, kind: KeyKind, jitter: number): void {
-    const now = ctx.currentTime;
-    const rev = this.getReverb(ctx, out);
-
-    if (kind === 'enter') {
-      // Ascending gentle two-note ripple
-      [392.0, 523.25].forEach((freq, idx) => {
-        const t = now + idx * 0.065;
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, t);
-        osc.frequency.exponentialRampToValueAtTime(freq * 1.06, t + 0.08);
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.14, t + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
-        osc.connect(g);
-        g.connect(out);
-        g.connect(rev);
-        osc.start(t);
-        osc.stop(t + 0.24);
-      });
-      return;
-    }
-
-    const note =
-      kind === 'space'
-        ? 196.0
-        : kind === 'backspace'
-          ? 246.94
-          : PENTATONIC[this.noteIndex++ % PENTATONIC.length];
-
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(note * jitter, now);
-    osc.frequency.exponentialRampToValueAtTime(note * jitter * 1.18, now + 0.045);
-
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(kind === 'space' ? 0.13 : 0.16, now + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
-
-    osc.connect(g);
-    g.connect(out);
-    g.connect(rev);
-    osc.start(now);
-    osc.stop(now + 0.12);
-  }
-
-  private playWoodenKalimba(ctx: AudioContext, out: GainNode, kind: KeyKind, jitter: number): void {
-    const now = ctx.currentTime;
-    const rev = this.getReverb(ctx, out);
-
-    if (kind === 'enter') {
-      [261.63, 329.63, 392.0].forEach((freq, i) => {
-        const t = now + i * 0.035;
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.value = freq;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.11, t + 0.006);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-        osc.connect(g);
-        g.connect(out);
-        g.connect(rev);
-        osc.start(t);
-        osc.stop(t + 0.27);
-      });
-      return;
-    }
-
-    const freq =
-      kind === 'space'
-        ? 164.81
-        : kind === 'backspace'
-          ? 220.0
-          : PENTATONIC[this.noteIndex++ % PENTATONIC.length];
-
-    this.playNoiseBurst(ctx, out, now, 0.015, 'bandpass', 900 * jitter, 3.0, 0.14);
-
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = freq * jitter;
-
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.18, now + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-
-    osc.connect(g);
-    g.connect(out);
-    g.connect(rev);
-    osc.start(now);
-    osc.stop(now + 0.16);
-  }
-
-  private playCreamyThock(ctx: AudioContext, out: GainNode, kind: KeyKind, jitter: number): void {
-    const now = ctx.currentTime;
-
-    const pitch = kind === 'space' ? 135 : kind === 'enter' ? 165 : kind === 'backspace' ? 235 : 205;
-    const filterFreq = kind === 'space' ? 380 : kind === 'enter' ? 460 : 580;
-
-    this.playNoiseBurst(ctx, out, now, 0.032, 'lowpass', filterFreq * jitter, 1.5, 0.28, true);
-
-    const thock = ctx.createOscillator();
-    const g = ctx.createGain();
-    thock.type = 'sine';
-    thock.frequency.setValueAtTime(pitch * jitter, now);
-    thock.frequency.exponentialRampToValueAtTime(72, now + 0.038);
-
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.32, now + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
-
-    thock.connect(g);
-    g.connect(out);
-    thock.start(now);
-    thock.stop(now + 0.05);
-  }
-
-  private playCrispClicky(ctx: AudioContext, out: GainNode, kind: KeyKind, jitter: number): void {
-    const now = ctx.currentTime;
-
-    const snapFreq = kind === 'space' ? 1900 : kind === 'enter' ? 2500 : 3400;
-    this.playNoiseBurst(ctx, out, now, 0.018, 'bandpass', snapFreq * jitter, 2.2, 0.3);
-
-    const click = ctx.createOscillator();
-    const cg = ctx.createGain();
-    click.type = 'square';
-    click.frequency.setValueAtTime((kind === 'space' ? 620 : 1100) * jitter, now);
-    click.frequency.exponentialRampToValueAtTime(220, now + 0.014);
-
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 3200;
-
-    cg.gain.setValueAtTime(0.14, now);
-    cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
-
-    click.connect(lp);
-    lp.connect(cg);
-    cg.connect(out);
-    click.start(now);
-    click.stop(now + 0.022);
-  }
-
-  private playPencilPaper(ctx: AudioContext, out: GainNode, kind: KeyKind, jitter: number): void {
+  private playUnderwoodCrisp(
+    ctx: AudioContext,
+    out: GainNode,
+    kind: KeyKind,
+    jitter: number
+  ): void {
     const now = ctx.currentTime;
 
     if (kind === 'enter') {
-      // Soft page turn / hand shift
-      this.playNoiseBurst(ctx, out, now, 0.095, 'bandpass', 1200 * jitter, 0.8, 0.16, true);
+      this.playNoiseBurst(ctx, out, now, 0.095, 'bandpass', 2200, 1.8, 0.28);
+      this.playBell(ctx, out, now + 0.018, 2640 * jitter, 5280 * jitter, 0.17, 0.5);
       return;
     }
 
-    const dur = kind === 'space' ? 0.045 : 0.032;
-    const freq = (kind === 'backspace' ? 2800 : 2100) * jitter;
-    this.playNoiseBurst(ctx, out, now, dur, 'bandpass', freq, 1.1, 0.2, true);
+    if (kind === 'space') {
+      this.playNoiseBurst(ctx, out, now, 0.024, 'bandpass', 1250 * jitter, 1.7, 0.32);
+      const click = ctx.createOscillator();
+      const cg = ctx.createGain();
+      click.type = 'triangle';
+      click.frequency.setValueAtTime(320 * jitter, now);
+      click.frequency.exponentialRampToValueAtTime(110, now + 0.022);
+      cg.gain.setValueAtTime(0.18, now);
+      cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.025);
+      click.connect(cg);
+      cg.connect(out);
+      click.start(now);
+      click.stop(now + 0.028);
+      return;
+    }
+
+    if (kind === 'backspace') {
+      this.playNoiseBurst(ctx, out, now, 0.016, 'highpass', 3600 * jitter, 1.4, 0.28);
+      return;
+    }
+
+    // Sharp steel snap + tight platen clack
+    this.playNoiseBurst(ctx, out, now, 0.014, 'highpass', 3800 * jitter, 1.5, 0.36);
+    this.playNoiseBurst(ctx, out, now + 0.003, 0.02, 'bandpass', 1850 * jitter, 2.3, 0.26);
+
+    const clack = ctx.createOscillator();
+    const g = ctx.createGain();
+    clack.type = 'triangle';
+    clack.frequency.setValueAtTime(620 * jitter, now);
+    clack.frequency.exponentialRampToValueAtTime(185, now + 0.016);
+    g.gain.setValueAtTime(0.19, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+    clack.connect(g);
+    g.connect(out);
+    clack.start(now);
+    clack.stop(now + 0.022);
   }
 
-  private playZenChimes(ctx: AudioContext, out: GainNode, kind: KeyKind, jitter: number): void {
+  private playRoyalPortable(
+    ctx: AudioContext,
+    out: GainNode,
+    kind: KeyKind,
+    jitter: number
+  ): void {
     const now = ctx.currentTime;
-    const rev = this.getReverb(ctx, out);
 
     if (kind === 'enter') {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = 392.0;
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.14, now + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
-      osc.connect(g);
-      g.connect(out);
-      g.connect(rev);
-      osc.start(now);
-      osc.stop(now + 0.95);
+      this.playNoiseBurst(ctx, out, now, 0.085, 'bandpass', 2500, 1.9, 0.26);
+      this.playBell(ctx, out, now + 0.015, 3120 * jitter, 6240 * jitter, 0.15, 0.45);
       return;
     }
 
-    const freq =
-      kind === 'space'
-        ? 329.63
-        : kind === 'backspace'
-          ? 440.0
-          : ZEN_SCALE[this.noteIndex++ % ZEN_SCALE.length];
+    if (kind === 'space') {
+      this.playNoiseBurst(ctx, out, now, 0.02, 'bandpass', 1650 * jitter, 1.8, 0.28);
+      this.playNoiseBurst(ctx, out, now + 0.01, 0.016, 'highpass', 2800 * jitter, 1.4, 0.16);
+      return;
+    }
 
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = freq * (0.99 + (jitter - 1) * 0.1);
+    if (kind === 'backspace') {
+      this.playNoiseBurst(ctx, out, now, 0.014, 'bandpass', 4100 * jitter, 2.0, 0.26);
+      return;
+    }
 
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.09, now + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+    // Snappy primary strike + crisp 8ms typebar rebound click
+    this.playNoiseBurst(ctx, out, now, 0.013, 'bandpass', 2900 * jitter, 2.1, 0.34);
+    this.playNoiseBurst(ctx, out, now + 0.008, 0.011, 'highpass', 4400 * jitter, 1.5, 0.22);
 
-    osc.connect(g);
-    g.connect(out);
-    g.connect(rev);
-    osc.start(now);
-    osc.stop(now + 0.4);
+    const snap = ctx.createOscillator();
+    const sg = ctx.createGain();
+    snap.type = 'sine';
+    snap.frequency.setValueAtTime(760 * jitter, now);
+    snap.frequency.exponentialRampToValueAtTime(240, now + 0.013);
+    sg.gain.setValueAtTime(0.15, now);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
+    snap.connect(sg);
+    sg.connect(out);
+    snap.start(now);
+    snap.stop(now + 0.018);
+  }
+
+  private playHermesPrecision(
+    ctx: AudioContext,
+    out: GainNode,
+    kind: KeyKind,
+    jitter: number
+  ): void {
+    const now = ctx.currentTime;
+
+    if (kind === 'enter') {
+      this.playNoiseBurst(ctx, out, now, 0.08, 'highpass', 2600, 1.7, 0.24);
+      this.playBell(ctx, out, now + 0.014, 3480 * jitter, 5220 * jitter, 0.15, 0.48);
+      return;
+    }
+
+    if (kind === 'space') {
+      this.playNoiseBurst(ctx, out, now, 0.018, 'bandpass', 2100 * jitter, 2.2, 0.27);
+      return;
+    }
+
+    if (kind === 'backspace') {
+      this.playNoiseBurst(ctx, out, now, 0.012, 'highpass', 4600 * jitter, 1.8, 0.26);
+      return;
+    }
+
+    // Ultra-articulate glassy high-mid click + crisp metallic micro-ping
+    this.playNoiseBurst(ctx, out, now, 0.011, 'highpass', 4500 * jitter, 1.9, 0.34);
+    this.playNoiseBurst(ctx, out, now + 0.004, 0.015, 'bandpass', 2200 * jitter, 2.6, 0.22);
+
+    const ping = ctx.createOscillator();
+    const pg = ctx.createGain();
+    ping.type = 'sine';
+    ping.frequency.setValueAtTime(1480 * jitter, now);
+    ping.frequency.exponentialRampToValueAtTime(680, now + 0.014);
+    pg.gain.setValueAtTime(0.11, now);
+    pg.gain.exponentialRampToValueAtTime(0.0001, now + 0.016);
+    ping.connect(pg);
+    pg.connect(out);
+    ping.start(now);
+    ping.stop(now + 0.018);
   }
 }
 

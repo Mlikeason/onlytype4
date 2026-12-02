@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <!-- Deep obsidian squircle with warm amber ambient center -->
+    <radialGradient id="iconBg" cx="50%" cy="52%" r="60%">
+      <stop offset="0%" stop-color="#2e1e0c" />
+      <stop offset="48%" stop-color="#140f0a" />
+      <stop offset="100%" stop-color="#08080a" />
+    </radialGradient>
+
+    <!-- Seamless radial warm ambient halo (no hard edge) -->
+    <radialGradient id="ambientHalo" cx="50%" cy="52%" r="50%">
+      <stop offset="0%" stop-color="#f7b142" stop-opacity="0.16" />
+      <stop offset="55%" stop-color="#d88622" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#d88622" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Subtle warm edge highlight -->
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="rgba(255, 224, 150, 0.16)" />
+      <stop offset="50%" stop-color="rgba(255, 196, 98, 0.04)" />
+      <stop offset="100%" stop-color="rgba(255, 210, 120, 0.10)" />
+    </linearGradient>
+
+    <!-- Flat luminous hero disc (matching Darkness / Sudoku Duo center / Epsilon active dots) -->
+    <radialGradient id="heroDisc" cx="50%" cy="50%" r="52%">
+      <stop offset="0%" stop-color="#fffce8" />
+      <stop offset="58%" stop-color="#ffe07d" />
+      <stop offset="100%" stop-color="#f5ba4a" />
+    </radialGradient>
+
+    <!-- Flat warm honey disc -->
+    <radialGradient id="warmDiscA" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#f5cc70" />
+      <stop offset="72%" stop-color="#df9f38" />
+      <stop offset="100%" stop-color="#cf8d28" />
+    </radialGradient>
+
+    <!-- Flat antique amber disc -->
+    <radialGradient id="warmDiscB" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#dfac4d" />
+      <stop offset="75%" stop-color="#c38427" />
+      <stop offset="100%" stop-color="#ae701c" />
+    </radialGradient>
+
+    <!-- Flat muted bronze disc -->
+    <radialGradient id="warmDiscC" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#c58d35" />
+      <stop offset="75%" stop-color="#a56c1f" />
+      <stop offset="100%" stop-color="#8f5916" />
+    </radialGradient>
+
+    <!-- Wide warm outer bloom for hero key -->
+    <filter id="heroGlow" x="-110%" y="-110%" width="320%" height="320%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="20" result="blurWide" />
+      <feColorMatrix
+        in="blurWide"
+        type="matrix"
+        values="1 0 0 0 0  0 0.78 0 0 0  0 0 0.28 0 0  0 0 0 0.85 0"
+        result="amberWide"
+      />
+      <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blurTight" />
+      <feMerge>
+        <feMergeNode in="amberWide" />
+        <feMergeNode in="blurTight" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- Gentle warm glow for surrounding keys -->
+    <filter id="softGlow" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="blur" />
+      <feColorMatrix
+        in="blur"
+        type="matrix"
+        values="1 0 0 0 0  0 0.8 0 0 0  0 0 0.35 0 0  0 0 0 0.48 0"
+        result="tintedBlur"
+      />
+      <feMerge>
+        <feMergeNode in="tintedBlur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Squircle container -->
+  <rect
+    x="16"
+    y="16"
+    width="480"
+    height="480"
+    rx="112"
+    fill="url(#iconBg)"
+    stroke="url(#rimGrad)"
+    stroke-width="1.5"
+  />
+
+  <!-- Seamless ambient warm glow -->
+  <circle cx="256" cy="264" r="210" fill="url(#ambientHalo)" />
+
+  <!-- Row 1: 4 staggered vintage typewriter key discs -->
+  <g filter="url(#softGlow)">
+    <circle cx="109" cy="212" r="34" fill="url(#warmDiscB)" />
+    <circle cx="207" cy="212" r="34" fill="url(#warmDiscA)" />
+    <circle cx="305" cy="212" r="34" fill="url(#warmDiscB)" />
+    <circle cx="403" cy="212" r="34" fill="url(#warmDiscC)" />
+  </g>
+
+  <!-- Row 2: 3 staggered vintage typewriter key discs -->
+  <g filter="url(#softGlow)">
+    <circle cx="158" cy="298" r="34" fill="url(#warmDiscC)" />
+    <circle cx="354" cy="298" r="34" fill="url(#warmDiscA)" />
+  </g>
+
+  <!-- Center hero key with radiant ivory-gold bloom -->
+  <circle cx="256" cy="298" r="34" fill="url(#heroDisc)" filter="url(#heroGlow)" />
+</svg>

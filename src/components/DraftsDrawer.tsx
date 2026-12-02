@@ -1,8 +1,10 @@
 import React, { useEffect } from 'react';
-import type { WritingDocument } from '../types';
+import { countWords, formatRelativeTime, STRINGS } from '../i18n';
+import type { Language, WritingDocument } from '../types';
 import { IconClose, IconNewDoc, IconTrash } from './Icons';
 
 interface DraftsDrawerProps {
+  lang: Language;
   open: boolean;
   documents: WritingDocument[];
   activeDocId: string;
@@ -12,35 +14,18 @@ interface DraftsDrawerProps {
   onDeleteDoc: (id: string) => void;
 }
 
-export function deriveDocTitle(content: string): string {
+export function deriveDocTitle(content: string, fallback = 'Untitled Piece'): string {
   const firstLine = content
     .split('\n')
     .map((line) => line.trim())
     .find((line) => line.length > 0);
-  if (!firstLine) return 'Untitled Piece';
+  if (!firstLine) return fallback;
   const cleaned = firstLine.replace(/^#+\s*/, '');
   return cleaned.length > 48 ? `${cleaned.slice(0, 48)}...` : cleaned;
 }
 
-function countWords(text: string): number {
-  const trimmed = text.trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).length;
-}
-
-function formatRelativeTime(ts: number): string {
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 60) return 'Just now';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDays = Math.floor(diffHr / 24);
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
 export const DraftsDrawer: React.FC<DraftsDrawerProps> = ({
+  lang,
   open,
   documents,
   activeDocId,
@@ -49,6 +34,8 @@ export const DraftsDrawer: React.FC<DraftsDrawerProps> = ({
   onCreateDoc,
   onDeleteDoc,
 }) => {
+  const t = STRINGS[lang].drafts;
+
   useEffect(() => {
     if (!open) return;
     const onEsc = (e: KeyboardEvent) => {
@@ -68,19 +55,19 @@ export const DraftsDrawer: React.FC<DraftsDrawerProps> = ({
         className="drafts-drawer"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
-        aria-label="Drafts"
+        aria-label={t.title}
       >
         <div className="drafts-drawer__header">
           <div>
-            <h2 className="drafts-drawer__title">Drafts</h2>
-            <p className="drafts-drawer__sub">Stored privately in this browser</p>
+            <h2 className="drafts-drawer__title">{t.title}</h2>
+            <p className="drafts-drawer__sub">{t.subtitle}</p>
           </div>
           <div className="drafts-drawer__actions">
             <button
               type="button"
               className="drawer-icon-btn"
-              title="New Piece"
-              aria-label="New Piece"
+              title={t.newPiece}
+              aria-label={t.newPiece}
               onClick={() => {
                 onCreateDoc();
                 onClose();
@@ -91,8 +78,8 @@ export const DraftsDrawer: React.FC<DraftsDrawerProps> = ({
             <button
               type="button"
               className="drawer-icon-btn"
-              title="Close"
-              aria-label="Close drafts"
+              title={t.close}
+              aria-label={t.close}
               onClick={onClose}
             >
               <IconClose size={16} />
@@ -119,30 +106,30 @@ export const DraftsDrawer: React.FC<DraftsDrawerProps> = ({
                   }}
                 >
                   <span className="draft-item__title">
-                    {doc.customTitle || deriveDocTitle(doc.content)}
+                    {doc.customTitle || deriveDocTitle(doc.content, t.untitled)}
                   </span>
                   <span className="draft-item__snippet">
-                    {snippet || 'Empty page...'}
+                    {snippet || t.emptySnippet}
                   </span>
                   {doc.tags && doc.tags.length > 0 && (
                     <span className="draft-item__tags">
-                      {doc.tags.map((t) => (
-                        <span key={t} className="tag-chip">
-                          #{t}
+                      {doc.tags.map((tag) => (
+                        <span key={tag} className="tag-chip">
+                          #{tag}
                         </span>
                       ))}
                     </span>
                   )}
                   <span className="draft-item__meta">
-                    {words} {words === 1 ? 'word' : 'words'} · {formatRelativeTime(doc.updatedAt)}
+                    {t.wordCount(words)} · {formatRelativeTime(doc.updatedAt, lang)}
                   </span>
                 </button>
                 {documents.length > 1 && (
                   <button
                     type="button"
                     className="draft-item__delete"
-                    aria-label="Delete draft"
-                    title="Delete draft"
+                    aria-label={t.deleteDraft}
+                    title={t.deleteDraft}
                     onClick={(e) => {
                       e.stopPropagation();
                       onDeleteDoc(doc.id);

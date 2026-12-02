@@ -174,3 +174,11 @@ export const IconUndo: React.FC<IconProps> = ({ size = 13, className }) => (
     <path d="M4.5 11.5a7.5 7.5 0 1 1 2.2 5.3" />
   </svg>
 );
+
+export const IconGlobe: React.FC<IconProps> = ({ size = 14, className }) => (
+  <svg {...baseProps(size, className)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3.6 9h16.8M3.6 15h16.8" />
+    <ellipse cx="12" cy="12" rx="4.2" ry="9" />
+  </svg>
+);

@@ -1,9 +1,11 @@
 import React, { useEffect, useRef } from 'react';
 import { keystrokeEngine, type KeyKind } from '../audio/keystrokeEngine';
-import type { PolishMode, TextSelectionRange } from '../types';
+import { STRINGS } from '../i18n';
+import type { Language, PolishMode, TextSelectionRange } from '../types';
 import { IconFeather, IconSpark } from './Icons';
 
 interface EditorProps {
+  lang: Language;
   content: string;
   fontFamilyCss: string;
   fontSize: number;
@@ -48,6 +50,7 @@ const IGNORED_KEYS = new Set([
 ]);
 
 export const Editor: React.FC<EditorProps> = ({
+  lang,
   content,
   fontFamilyCss,
   fontSize,
@@ -63,6 +66,7 @@ export const Editor: React.FC<EditorProps> = ({
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const dragStateRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const t = STRINGS[lang].editor;
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -75,7 +79,7 @@ export const Editor: React.FC<EditorProps> = ({
     if (!el) return;
     const start = el.selectionStart;
     const end = el.selectionEnd;
-    if (end > start && end - start >= 8) {
+    if (end > start && end - start >= 4) {
       onSelectionChange({
         text: el.value.slice(start, end),
         start,
@@ -87,7 +91,6 @@ export const Editor: React.FC<EditorProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // Handle Tab indentation cleanly
     if (e.key === 'Tab') {
       e.preventDefault();
       const target = e.currentTarget;
@@ -161,7 +164,7 @@ export const Editor: React.FC<EditorProps> = ({
           onKeyUp={(e) => {
             if (e.shiftKey) syncSelection();
           }}
-          placeholder="Just begin..."
+          placeholder={t.placeholder}
           spellCheck={false}
           aria-label="Writing canvas"
           className="editor-textarea"
@@ -176,7 +179,7 @@ export const Editor: React.FC<EditorProps> = ({
             className="selection-polish-bar"
             onMouseDown={(e) => e.preventDefault()}
             role="toolbar"
-            aria-label="Polish selection"
+            aria-label={t.polishRhythm}
           >
             <button
               type="button"
@@ -184,7 +187,7 @@ export const Editor: React.FC<EditorProps> = ({
               onClick={() => onQuickPolishSelection('typos')}
             >
               <IconFeather size={12} />
-              <span>Fix typos</span>
+              <span>{t.fixTypos}</span>
             </button>
             <span className="selection-polish-sep" />
             <button
@@ -193,7 +196,7 @@ export const Editor: React.FC<EditorProps> = ({
               onClick={() => onQuickPolishSelection('rhythm')}
             >
               <IconSpark size={12} />
-              <span>Polish rhythm</span>
+              <span>{t.polishRhythm}</span>
             </button>
           </div>
         )}
@@ -201,7 +204,7 @@ export const Editor: React.FC<EditorProps> = ({
         <div
           className="editor-resize-handle"
           onMouseDown={startResize}
-          title="Drag to adjust column width"
+          title={t.resizeTitle}
           aria-hidden="true"
         />
       </div>

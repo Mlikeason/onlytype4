@@ -1,7 +1,10 @@
 import React from 'react';
+import { STRINGS } from '../i18n';
+import type { Language } from '../types';
 import { IconClose, IconRefresh, IconSpark } from './Icons';
 
 interface NudgeWhisperProps {
+  lang: Language;
   question: string | null;
   loading: boolean;
   onRefresh: () => void;
@@ -9,12 +12,14 @@ interface NudgeWhisperProps {
 }
 
 export const NudgeWhisper: React.FC<NudgeWhisperProps> = ({
+  lang,
   question,
   loading,
   onRefresh,
   onDismiss,
 }) => {
   if (!question && !loading) return null;
+  const t = STRINGS[lang].whispers;
 
   return (
     <div className="nudge-whisper" role="status" aria-live="polite">
@@ -22,7 +27,7 @@ export const NudgeWhisper: React.FC<NudgeWhisperProps> = ({
         <IconSpark size={13} />
       </span>
       <span className="nudge-whisper__text">
-        {loading ? 'Listening quietly...' : question}
+        {loading ? t.listening : question}
       </span>
       {!loading && (
         <div className="nudge-whisper__actions">
@@ -30,8 +35,8 @@ export const NudgeWhisper: React.FC<NudgeWhisperProps> = ({
             type="button"
             className="nudge-whisper__btn"
             onClick={onRefresh}
-            title="Another question"
-            aria-label="Offer another question"
+            title={t.anotherQuestion}
+            aria-label={t.anotherQuestion}
           >
             <IconRefresh size={12} />
           </button>
@@ -39,8 +44,8 @@ export const NudgeWhisper: React.FC<NudgeWhisperProps> = ({
             type="button"
             className="nudge-whisper__btn"
             onClick={onDismiss}
-            title="Dismiss"
-            aria-label="Dismiss nudge"
+            title={t.dismiss}
+            aria-label={t.dismiss}
           >
             <IconClose size={12} />
           </button>

@@ -39,6 +39,16 @@ body,
   transition: color 0.5s ease;
 }
 
+.app-shell.theme-mode-light {
+  --frame-border-faint: rgba(42, 47, 53, 0.065);
+  --frame-border-hover: rgba(42, 47, 53, 0.11);
+}
+
+.app-shell.theme-mode-dark {
+  --frame-border-faint: rgba(228, 231, 237, 0.07);
+  --frame-border-hover: rgba(228, 231, 237, 0.12);
+}
+
 .app-backdrop {
   position: fixed;
   inset: 0;
@@ -123,6 +133,7 @@ body,
   justify-content: center;
   padding: 32px;
   background: var(--bg-gradient);
+  cursor: pointer;
   transition: opacity 0.55s ease, transform 0.55s ease;
 }
 
@@ -141,6 +152,31 @@ body,
   flex-direction: column;
   align-items: center;
   animation: fadeUpSoft 0.85s ease both;
+}
+
+.intro-lang-btn {
+  position: fixed;
+  top: 22px;
+  right: 26px;
+  z-index: 32;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.intro-lang-btn:hover {
+  color: var(--ink-primary);
+  background: var(--accent-soft);
 }
 
 @keyframes fadeUpSoft {
@@ -164,7 +200,7 @@ body,
 }
 
 .intro-veil__title {
-  margin: 0;
+  margin: 0 0 22px;
   font-family: 'EB Garamond', Georgia, serif;
   font-size: 38px;
   font-weight: 400;
@@ -184,14 +220,10 @@ body,
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-glass);
-  backdrop-filter: blur(12px);
-  font-size: 12px;
+  padding: 4px 0;
+  font-size: 12.5px;
   color: var(--ink-muted);
-  margin-bottom: 32px;
+  margin-bottom: 14px;
 }
 
 .intro-veil__actions {
@@ -251,9 +283,10 @@ body,
 /* Top Brand Watermark */
 .top-brand {
   position: fixed;
-  top: 24px;
+  top: 26px;
   left: 28px;
   z-index: 15;
+  color: var(--logo-color);
   transition: opacity 0.7s ease, transform 0.7s ease;
   pointer-events: none;
 }
@@ -267,6 +300,69 @@ body,
   opacity: 1;
   transform: translateY(0);
   transition: opacity 0.26s ease, transform 0.26s ease;
+}
+
+/* Top-Right Quick AI Fix & Polish Bar (Frameless) */
+.top-quick-actions {
+  position: fixed;
+  top: 22px;
+  right: 26px;
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px;
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+
+.top-quick-actions.is-hidden {
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+}
+
+.top-quick-actions.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.26s ease, transform 0.26s ease;
+}
+
+.top-quick-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: color 0.16s ease, background 0.16s ease, opacity 0.16s ease;
+}
+
+.top-quick-btn:hover:not(:disabled) {
+  color: var(--ink-primary);
+  background: var(--accent-soft);
+}
+
+.top-quick-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.top-quick-btn.is-muted {
+  color: var(--ink-primary);
+  opacity: 0.72;
+}
+
+.top-quick-sep {
+  width: 1px;
+  height: 11px;
+  margin: 0 2px;
+  background: var(--border-subtle);
 }
 
 /* Writing Canvas */
@@ -287,12 +383,16 @@ body,
   height: 100%;
   max-height: 820px;
   border-radius: 10px;
-  border: 1px solid transparent;
+  border: 1px dotted transparent;
   transition: border-color 0.45s ease;
 }
 
+.editor-frame.is-awake {
+  border-color: var(--frame-border-faint);
+}
+
 .editor-frame.is-awake:hover {
-  border-color: var(--border-subtle);
+  border-color: var(--frame-border-hover);
 }
 
 .editor-textarea {
@@ -378,13 +478,8 @@ body,
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 10px 6px;
-  border-radius: 999px;
-  background: var(--surface-glass);
-  border: 1px solid var(--border-subtle);
-  backdrop-filter: blur(16px);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+  gap: 6px;
+  padding: 4px;
 }
 
 .control-rail__sep {
@@ -419,17 +514,6 @@ body,
 .rail-btn.is-active {
   color: var(--ink-primary);
   background: var(--accent-soft);
-}
-
-.rail-btn__dot {
-  position: absolute;
-  bottom: 5px;
-  right: 5px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--ink-primary);
-  opacity: 0.65;
 }
 
 .rail-tooltip {
@@ -677,9 +761,10 @@ body,
   background: transparent;
   color: var(--ink-muted);
   border-radius: 6px;
-  min-width: 32px;
-  height: 26px;
-  font-size: 11px;
+  min-width: 28px;
+  height: 25px;
+  padding: 0 6px;
+  font-size: 10.5px;
   cursor: pointer;
   transition: all 0.16s ease;
 }
@@ -729,15 +814,15 @@ body,
 /* Bottom Whisper Bar */
 .bottom-whisper {
   position: fixed;
-  bottom: 20px;
+  bottom: 16px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 15;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 11.5px;
-  letter-spacing: 0.03em;
+  gap: 6px;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
   color: var(--ink-muted);
   pointer-events: none;
   transition: opacity 0.7s ease;
@@ -748,7 +833,7 @@ body,
 }
 
 .bottom-whisper.is-visible {
-  opacity: 0.85;
+  opacity: 0.62;
   transition: opacity 0.26s ease;
 }
 
@@ -928,10 +1013,12 @@ body,
 .selection-polish-bar {
   position: absolute;
   bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
   z-index: 16;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 4px;
   padding: 4px 6px;
@@ -973,12 +1060,14 @@ body,
 .nudge-whisper,
 .polish-whisper {
   position: fixed;
-  bottom: 50px;
-  left: 50%;
-  transform: translateX(-50%);
+  bottom: 44px;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: fit-content;
   z-index: 18;
   max-width: min(560px, calc(100vw - 48px));
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 10px;
   padding: 9px 14px;
@@ -1510,6 +1599,7 @@ body,
   .paper-grain,
   .atmosphere-canvas,
   .top-brand,
+  .top-quick-actions,
   .control-rail-wrap,
   .bottom-whisper,
   .intro-veil,

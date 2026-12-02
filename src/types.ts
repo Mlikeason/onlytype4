@@ -76,7 +76,10 @@ export interface WritingDocument {
   reflection?: string;
 }
 
+export type Language = 'zh' | 'en';
+
 export interface UserPreferences {
+  language: Language;
   theme: ThemeId;
   fontFamily: FontFamilyId;
   fontSize: number;
@@ -129,6 +132,7 @@ export const FONT_OPTIONS: FontOption[] = [
 ];
 
 export const FONT_SIZES: { label: string; size: number }[] = [
+  { label: 'XS', size: 13 },
   { label: 'S', size: 15 },
   { label: 'M', size: 18 },
   { label: 'L', size: 22 },

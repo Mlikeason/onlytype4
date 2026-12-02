@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { MoodProfile } from '../ai/calmAiEngine';
 import { AMBIENT_TRACKS, type AmbientTrackId } from '../audio/ambientEngine';
 import { KEYSTROKE_PROFILES, type KeystrokeProfileId } from '../audio/keystrokeEngine';
+import { STRINGS } from '../i18n';
 import { THEMES } from '../themes/backgrounds';
 import {
   FONT_OPTIONS,
   FONT_SIZES,
   type AiSettings,
   type FontFamilyId,
+  type Language,
   type PolishMode,
   type PolishNotice,
   type ReflectionResult,
@@ -43,6 +45,7 @@ export type PopoverId =
   | null;
 
 interface ControlRailProps {
+  lang: Language;
   visible: boolean;
   preferences: UserPreferences;
   isFullscreen: boolean;
@@ -85,6 +88,7 @@ interface ControlRailProps {
 }
 
 export const ControlRail: React.FC<ControlRailProps> = ({
+  lang,
   visible,
   preferences,
   isFullscreen,
@@ -129,6 +133,10 @@ export const ControlRail: React.FC<ControlRailProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [hoveredBtn, setHoveredBtn] = useState<string | null>(null);
 
+  const rootStrings = STRINGS[lang];
+  const r = rootStrings.rail;
+  const p = rootStrings.popovers;
+
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
       if (
@@ -169,12 +177,13 @@ export const ControlRail: React.FC<ControlRailProps> = ({
           {activePopover === 'atmosphere' && (
             <div className="popover-section">
               <div className="popover-header">
-                <span className="popover-title">Atmosphere</span>
-                <span className="popover-meta">{THEMES.length} scenes</span>
+                <span className="popover-title">{p.atmosphereTitle}</span>
+                <span className="popover-meta">{p.scenesCount(THEMES.length)}</span>
               </div>
               <div className="theme-grid">
                 {THEMES.map((t) => {
                   const active = t.id === preferences.theme;
+                  const meta = rootStrings.themes[t.id];
                   return (
                     <button
                       key={t.id}
@@ -192,8 +201,8 @@ export const ControlRail: React.FC<ControlRailProps> = ({
                           </span>
                         )}
                       </span>
-                      <span className="theme-card__name">{t.name}</span>
-                      <span className="theme-card__tagline">{t.tagline}</span>
+                      <span className="theme-card__name">{meta.name}</span>
+                      <span className="theme-card__tagline">{meta.tagline}</span>
                     </button>
                   );
                 })}
@@ -204,7 +213,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
           {activePopover === 'typography' && (
             <div className="popover-section">
               <div className="popover-header">
-                <span className="popover-title">Typography</span>
+                <span className="popover-title">{p.typographyTitle}</span>
               </div>
               <div className="option-list">
                 {FONT_OPTIONS.map((f) => {
@@ -222,7 +231,9 @@ export const ControlRail: React.FC<ControlRailProps> = ({
                       >
                         {f.label}
                       </span>
-                      <span className="option-row__meta">{f.category}</span>
+                      <span className="option-row__meta">
+                        {rootStrings.fontCategories[f.id]}
+                      </span>
                     </button>
                   );
                 })}
@@ -230,7 +241,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
 
               <div className="popover-divider" />
               <div className="size-row">
-                <span className="size-row__title">Text Size</span>
+                <span className="size-row__title">{p.textSize}</span>
                 <div className="size-pills">
                   {FONT_SIZES.map((s) => (
                     <button
@@ -250,20 +261,24 @@ export const ControlRail: React.FC<ControlRailProps> = ({
           {activePopover === 'ambient' && (
             <div className="popover-section">
               <div className="popover-header">
-                <span className="popover-title">Ambient Sound</span>
+                <span className="popover-title">{p.ambientTitle}</span>
                 <span className="popover-meta">
-                  {preferences.ambientTrack === 'off' ? 'Silent' : 'Playing'}
+                  {preferences.ambientTrack === 'off' ? p.silent : p.playing}
                 </span>
               </div>
               <div className="slider-row">
-                <IconVolume muted={preferences.ambientVolume === 0 || preferences.ambientTrack === 'off'} />
+                <IconVolume
+                  muted={
+                    preferences.ambientVolume === 0 || preferences.ambientTrack === 'off'
+                  }
+                />
                 <input
                   type="range"
                   min={0}
                   max={1}
                   step={0.01}
                   value={preferences.ambientVolume}
-                  aria-label="Ambient sound volume"
+                  aria-label={p.ambientTitle}
                   onChange={(e) => onAmbientVolume(parseFloat(e.target.value))}
                   className="zen-slider"
                 />
@@ -274,11 +289,13 @@ export const ControlRail: React.FC<ControlRailProps> = ({
                   className={`option-row ${preferences.ambientTrack === 'off' ? 'is-active' : ''}`}
                   onClick={() => onSelectAmbient('off')}
                 >
-                  <span className="option-row__label">Silence</span>
-                  <span className="option-row__meta">No ambient track</span>
+                  <span className="option-row__label">{p.silenceOption}</span>
+                  <span className="option-row__meta">{p.silenceSub}</span>
                 </button>
                 {AMBIENT_TRACKS.map((track) => {
                   const active = track.id === preferences.ambientTrack;
+                  const trackStrings =
+                    track.id !== 'off' ? rootStrings.ambientTracks[track.id] : null;
                   return (
                     <button
                       key={track.id}
@@ -289,9 +306,11 @@ export const ControlRail: React.FC<ControlRailProps> = ({
                       <span className="option-row__main">
                         <span className="option-row__label">
                           {active && <span className="pulse-dot" />}
-                          {track.name}
+                          {trackStrings ? trackStrings.name : track.name}
                         </span>
-                        <span className="option-row__sub">{track.subtitle}</span>
+                        <span className="option-row__sub">
+                          {trackStrings ? trackStrings.subtitle : track.subtitle}
+                        </span>
                       </span>
                     </button>
                   );
@@ -303,18 +322,23 @@ export const ControlRail: React.FC<ControlRailProps> = ({
           {activePopover === 'keystroke' && (
             <div className="popover-section">
               <div className="popover-header">
-                <span className="popover-title">Typewriter Sound</span>
-                <span className="popover-meta">Click to preview</span>
+                <span className="popover-title">{p.keystrokeTitle}</span>
+                <span className="popover-meta">{p.clickToPreview}</span>
               </div>
               <div className="slider-row">
-                <IconVolume muted={preferences.keystrokeVolume === 0 || preferences.keystrokeProfile === 'off'} />
+                <IconVolume
+                  muted={
+                    preferences.keystrokeVolume === 0 ||
+                    preferences.keystrokeProfile === 'off'
+                  }
+                />
                 <input
                   type="range"
                   min={0}
                   max={1}
                   step={0.01}
                   value={preferences.keystrokeVolume}
-                  aria-label="Typewriter sound volume"
+                  aria-label={p.keystrokeTitle}
                   onChange={(e) => onKeystrokeVolume(parseFloat(e.target.value))}
                   className="zen-slider"
                 />
@@ -325,11 +349,15 @@ export const ControlRail: React.FC<ControlRailProps> = ({
                   className={`option-row ${preferences.keystrokeProfile === 'off' ? 'is-active' : ''}`}
                   onClick={() => onSelectKeystroke('off')}
                 >
-                  <span className="option-row__label">Muted Keys</span>
-                  <span className="option-row__meta">Silent typing</span>
+                  <span className="option-row__label">{p.mutedKeys}</span>
+                  <span className="option-row__meta">{p.mutedKeysSub}</span>
                 </button>
                 {KEYSTROKE_PROFILES.map((profile) => {
                   const active = profile.id === preferences.keystrokeProfile;
+                  const profStrings =
+                    profile.id !== 'off'
+                      ? rootStrings.keystrokeProfiles[profile.id]
+                      : null;
                   return (
                     <button
                       key={profile.id}
@@ -338,8 +366,12 @@ export const ControlRail: React.FC<ControlRailProps> = ({
                       onClick={() => onSelectKeystroke(profile.id)}
                     >
                       <span className="option-row__main">
-                        <span className="option-row__label">{profile.name}</span>
-                        <span className="option-row__sub">{profile.subtitle}</span>
+                        <span className="option-row__label">
+                          {profStrings ? profStrings.name : profile.name}
+                        </span>
+                        <span className="option-row__sub">
+                          {profStrings ? profStrings.subtitle : profile.subtitle}
+                        </span>
                       </span>
                     </button>
                   );
@@ -350,6 +382,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
 
           {activePopover === 'companion' && (
             <QuietCompanionPopover
+              lang={lang}
               activeTab={companionTab}
               onTabChange={onSetCompanionTab}
               aiSettings={preferences.ai}
@@ -378,7 +411,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
           {activePopover === 'export' && (
             <div className="popover-section">
               <div className="popover-header">
-                <span className="popover-title">Document</span>
+                <span className="popover-title">{p.documentTitle}</span>
               </div>
               <div className="option-list">
                 <button
@@ -389,7 +422,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
                     onSetActivePopover(null);
                   }}
                 >
-                  <span className="option-row__label">Download Plain Text</span>
+                  <span className="option-row__label">{p.downloadTxt}</span>
                   <span className="option-row__meta">.txt</span>
                 </button>
                 <button
@@ -400,7 +433,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
                     onSetActivePopover(null);
                   }}
                 >
-                  <span className="option-row__label">Download Markdown</span>
+                  <span className="option-row__label">{p.downloadMd}</span>
                   <span className="option-row__meta">.md</span>
                 </button>
                 <button
@@ -411,7 +444,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
                     window.setTimeout(onPrintPdf, 80);
                   }}
                 >
-                  <span className="option-row__label">Print / Save as PDF</span>
+                  <span className="option-row__label">{p.printPdf}</span>
                   <span className="option-row__meta">PDF</span>
                 </button>
                 <div className="popover-divider" />
@@ -420,7 +453,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
                   className="option-row"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <span className="option-row__label">Import Text File</span>
+                  <span className="option-row__label">{p.importFile}</span>
                   <span className="option-row__meta">.txt / .md</span>
                 </button>
               </div>
@@ -431,7 +464,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
 
       <nav className="control-rail">
         <RailButton
-          label="Atmosphere"
+          label={r.atmosphere}
           active={activePopover === 'atmosphere'}
           hovered={hoveredBtn === 'atmosphere'}
           onHover={setHoveredBtn}
@@ -442,7 +475,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
         </RailButton>
 
         <RailButton
-          label="Typography"
+          label={r.typography}
           active={activePopover === 'typography'}
           hovered={hoveredBtn === 'typography'}
           onHover={setHoveredBtn}
@@ -453,9 +486,8 @@ export const ControlRail: React.FC<ControlRailProps> = ({
         </RailButton>
 
         <RailButton
-          label="Ambient Sound"
+          label={r.ambient}
           active={activePopover === 'ambient'}
-          indicator={preferences.ambientTrack !== 'off'}
           hovered={hoveredBtn === 'ambient'}
           onHover={setHoveredBtn}
           id="ambient"
@@ -465,9 +497,8 @@ export const ControlRail: React.FC<ControlRailProps> = ({
         </RailButton>
 
         <RailButton
-          label="Typewriter Sound"
+          label={r.keystroke}
           active={activePopover === 'keystroke'}
-          indicator={preferences.keystrokeProfile !== 'off'}
           hovered={hoveredBtn === 'keystroke'}
           onHover={setHoveredBtn}
           id="keystroke"
@@ -477,7 +508,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
         </RailButton>
 
         <RailButton
-          label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+          label={isFullscreen ? r.exitFullscreen : r.fullscreen}
           active={isFullscreen}
           hovered={hoveredBtn === 'fullscreen'}
           onHover={setHoveredBtn}
@@ -488,9 +519,8 @@ export const ControlRail: React.FC<ControlRailProps> = ({
         </RailButton>
 
         <RailButton
-          label={preferences.ai.enabled ? 'Quiet Companion' : 'Quiet Companion (Pure Mode)'}
+          label={preferences.ai.enabled ? r.companion : r.companionPure}
           active={activePopover === 'companion'}
-          indicator={preferences.ai.enabled}
           hovered={hoveredBtn === 'companion'}
           onHover={setHoveredBtn}
           id="companion"
@@ -502,7 +532,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
         <div className="control-rail__sep" />
 
         <RailButton
-          label="New Piece"
+          label={r.newPiece}
           active={false}
           hovered={hoveredBtn === 'new'}
           onHover={setHoveredBtn}
@@ -516,7 +546,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
         </RailButton>
 
         <RailButton
-          label="Drafts"
+          label={r.drafts}
           active={false}
           hovered={hoveredBtn === 'drafts'}
           onHover={setHoveredBtn}
@@ -530,7 +560,7 @@ export const ControlRail: React.FC<ControlRailProps> = ({
         </RailButton>
 
         <RailButton
-          label="Export & Import"
+          label={r.exportImport}
           active={activePopover === 'export'}
           hovered={hoveredBtn === 'export'}
           onHover={setHoveredBtn}
@@ -563,7 +593,6 @@ interface RailButtonProps {
   id: string;
   label: string;
   active: boolean;
-  indicator?: boolean;
   hovered: boolean;
   onHover: (id: string | null) => void;
   onClick: () => void;
@@ -574,7 +603,6 @@ const RailButton: React.FC<RailButtonProps> = ({
   id,
   label,
   active,
-  indicator,
   hovered,
   onHover,
   onClick,
@@ -591,7 +619,6 @@ const RailButton: React.FC<RailButtonProps> = ({
       onClick={onClick}
     >
       {children}
-      {indicator && <span className="rail-btn__dot" />}
     </button>
   </div>
 );

@@ -1,6 +1,8 @@
 import type { AmbientTrackId } from '../audio/ambientEngine';
+import { countWords, STRINGS } from '../i18n';
 import type {
   AiSettings,
+  Language,
   MoodId,
   PolishMode,
   ReflectionResult,
@@ -332,7 +334,7 @@ async function callLiveLLM(
 
 /* ---------------- 2. Gentle Nudge (Never Ghostwrites) ---------------- */
 
-const NUDGE_POOLS = {
+const NUDGE_POOLS_EN = {
   opening: [
     'What small detail in the room or moment feels most real right now?',
     'If you didn’t need this first sentence to be good, what would you blurt out?',
@@ -365,27 +367,63 @@ const NUDGE_POOLS = {
   ],
 };
 
-function pickLocalNudge(text: string, history: string[]): string {
+const NUDGE_POOLS_ZH = {
+  opening: [
+    '此刻房间里或脑海里，哪一个最微小的细节显得最真实？',
+    '如果第一句话不需要写得漂亮，你最想直接说出什么？',
+    '今天一整天，是什么念头一直安静地停留在你心里？',
+    '试着从中间写起：就在这一刻之前的五分钟，发生了什么？',
+  ],
+  sensory: [
+    '当时那个场景里，空气是什么温度，周围有什么声音？',
+    '如果把画面放慢一半，还有哪个具体的触感或细节没被写出来？',
+    '那一刻的光是从哪个方向照过来的？',
+    '在你的理智开始解释之前，身体或双手最先感觉到了什么？',
+  ],
+  memory: [
+    '那段回忆里，哪一部分至今依然觉得没有真正讲完？',
+    '当年在那个瞬间没有说出口的话，如果写在这里会是什么？',
+    '如果现在的你站在当时的自己身旁，你会先注意到什么？',
+    '有没有哪一件当时的小物件，至今还能把整间屋子带回来？',
+  ],
+  emotion: [
+    '在这层情绪之下，它其实在小心翼翼地保护什么？',
+    '如果用最朴素、不加修饰的话承认这个感受，它会怎么说？',
+    '如果把这种心情比作一种天气或季节，它会是什么样子？',
+    '接下来，你其实有一点点不敢直白写出的那句话是什么？',
+  ],
+  contrast: [
+    '如果站到桌子对面，从另一个人的眼睛里看这件事会怎样？',
+    '你刚刚写下的文字里，是不是藏着一个还没点破的小矛盾？',
+    '如果下一句话要推翻上一句话，你会怎么接？',
+    '站在现在回头看，是哪件事改变了你对开头的感受？',
+  ],
+};
+
+function pickLocalNudge(text: string, history: string[], lang: Language): string {
   const recent = text.slice(-500).toLowerCase();
+  const hasCjk = /[\u4e00-\u9fff]/.test(recent);
+  const useZh = lang === 'zh' || hasCjk;
+  const pools = useZh ? NUDGE_POOLS_ZH : NUDGE_POOLS_EN;
   let pool: string[];
 
-  if (text.trim().length < 25) {
-    pool = NUDGE_POOLS.opening;
-  } else if (/\b(remember|yesterday|years|childhood|used to|back then|ago)\b|以前|那时候|回忆/.test(recent)) {
-    pool = NUDGE_POOLS.memory;
-  } else if (/\b(feel|felt|afraid|miss|love|ache|anxious|happy|sad|tired)\b|感觉|难过|开心|焦虑|害怕/.test(recent)) {
-    pool = NUDGE_POOLS.emotion;
-  } else if (/\b(but|however|yet|though|instead|never)\b|[?？]|但是|不过|其实/.test(recent)) {
-    pool = NUDGE_POOLS.contrast;
+  if (text.trim().length < (useZh ? 10 : 25)) {
+    pool = pools.opening;
+  } else if (/\b(remember|yesterday|years|childhood|used to|back then|ago)\b|以前|那时候|回忆|当年/.test(recent)) {
+    pool = pools.memory;
+  } else if (/\b(feel|felt|afraid|miss|love|ache|anxious|happy|sad|tired)\b|感觉|难过|开心|焦虑|害怕|想念/.test(recent)) {
+    pool = pools.emotion;
+  } else if (/\b(but|however|yet|though|instead|never)\b|[?？]|但是|不过|其实|却/.test(recent)) {
+    pool = pools.contrast;
   } else {
-    pool = NUDGE_POOLS.sensory;
+    pool = pools.sensory;
   }
 
   const unused = pool.filter((q) => !history.includes(q));
   const candidates =
     unused.length > 0
       ? unused
-      : Object.values(NUDGE_POOLS)
+      : Object.values(pools)
           .flat()
           .filter((q) => !history.includes(q));
   const finalList = candidates.length > 0 ? candidates : pool;
@@ -395,12 +433,16 @@ function pickLocalNudge(text: string, history: string[]): string {
 export async function generateNudge(
   text: string,
   settings: AiSettings,
-  history: string[]
+  history: string[],
+  lang: Language = 'zh'
 ): Promise<string> {
   if (settings.provider !== 'local' && settings.apiKey.trim()) {
     const excerpt = text.slice(-700).trim();
-    const systemPrompt =
-      'You are a quiet, unobtrusive writing companion inside a minimalist distraction-free editor. Never write prose, story, or continuations for the user. Respond ONLY with ONE gentle, open-ended question (under 18 words, no quotes, no preamble) to help the writer reconnect with their own thought or sensory detail.';
+    const langInstruction =
+      lang === 'zh'
+        ? 'Reply in natural Simplified Chinese (matching the writer’s language if they wrote in English).'
+        : 'Reply in natural English (matching the writer’s language if they wrote in Chinese).';
+    const systemPrompt = `You are a quiet, unobtrusive writing companion inside a minimalist distraction-free editor. Never write prose, story, or continuations for the user. Respond ONLY with ONE gentle, open-ended question (concise, no quotes, no preamble) to help the writer reconnect with their own thought or sensory detail. ${langInstruction}`;
     const userPrompt = excerpt
       ? `The writer paused after writing:\n"""\n${excerpt}\n"""\nOffer one gentle question.`
       : 'The writer is staring at a blank page. Offer one gentle opening question.';
@@ -409,7 +451,7 @@ export async function generateNudge(
     return reply.replace(/^["'“”]|["'“”]$/g, '').split('\n')[0].trim();
   }
 
-  return pickLocalNudge(text, history);
+  return pickLocalNudge(text, history, lang);
 }
 
 /* ---------------- 3. Quiet Reflection (Unhurried Reader) ---------------- */
@@ -423,18 +465,58 @@ const STOP_WORDS = new Set([
   'over', 'under', 'again', 'never', 'always', 'every', 'something', 'nothing',
 ]);
 
-function buildLocalReflection(text: string): ReflectionResult {
+function buildLocalReflection(text: string, lang: Language): ReflectionResult {
   const { profile } = senseMood(text);
   const trimmed = text.trim();
-  const words = trimmed.split(/\s+/).filter(Boolean);
-  const wordCount = words.length;
+  const wordCount = countWords(trimmed);
+  const useZh = lang === 'zh' || /[\u4e00-\u9fff]/.test(trimmed);
 
-  // Derive a clean title from first non-empty line or top meaningful words
   const lines = trimmed
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean);
   const firstLine = (lines[0] || '').replace(/^#+\s*/, '');
+
+  if (useZh) {
+    const moodInfo = STRINGS.zh.moods[profile.id];
+    const cleanFirst = firstLine.replace(/[。！？.!?]+$/, '');
+    const suggestedTitle =
+      cleanFirst.length >= 2 && cleanFirst.length <= 22
+        ? cleanFirst
+        : `${moodInfo.label}随记`;
+
+    const tags = [
+      moodInfo.label,
+      wordCount > 180 ? '长文' : '片段',
+      '随笔',
+    ];
+
+    const toneLineZh: Record<MoodId, string> = {
+      stillness: '字句间有一种不疾不徐的留白感，读起来非常安静从容。',
+      warmth: '文字里透着一种温柔踏实的微光，落在日常细微之处。',
+      melancholy: '字里行间带着淡淡的余韵与绵长思绪，像雨后窗边的轻叹。',
+      nocturne: '像深夜独自摊开纸笔时的坦诚记录，澄澈、私密而不设防。',
+      clarity: '思路干净利落，句子一步步落得很稳，能看到你清楚的判断。',
+      wonder: '字句带着望向远方的好奇与舒展，给想象留出了足够的呼吸感。',
+      tension: '能感受到落笔时真实的情绪张力，你正在诚实地为心绪寻找出口。',
+    };
+
+    const paceNoteZh =
+      wordCount < 45
+        ? '虽然只是一段简短的草稿，核心情绪和画面已经立住了。'
+        : wordCount < 220
+          ? '整段的节奏很自然，保留着最初落笔时的真实呼吸。'
+          : '能在这样的篇幅里一直顺着同一条心绪写下来，很难得也很有重量。';
+
+    return {
+      reflection: `${toneLineZh[profile.id]} ${paceNoteZh}`,
+      suggestedTitle,
+      tags,
+      mood: profile.id,
+    };
+  }
+
+  const words = trimmed.split(/\s+/).filter(Boolean);
   const firstLineWords = firstLine.split(/\s+/).filter(Boolean);
 
   let suggestedTitle = '';
@@ -462,7 +544,6 @@ function buildLocalReflection(text: string): ReflectionResult {
     }
   }
 
-  // Tags from mood + top distinct nouns/keywords
   const freqTags = new Map<string, number>();
   for (const raw of words) {
     const w = raw.toLowerCase().replace(/[^a-z]/g, '');
@@ -506,14 +587,18 @@ function buildLocalReflection(text: string): ReflectionResult {
 
 export async function generateReflection(
   text: string,
-  settings: AiSettings
+  settings: AiSettings,
+  lang: Language = 'zh'
 ): Promise<ReflectionResult> {
   const { profile } = senseMood(text);
 
   if (settings.provider !== 'local' && settings.apiKey.trim()) {
     const excerpt = text.trim().slice(0, 4000);
-    const systemPrompt =
-      'You are an attentive, unhurried reader. Never critique harshly or rewrite the text. Return ONLY valid JSON with keys: "reflection" (1-2 warm, grounded sentences noticing the heart/tone of the piece), "suggestedTitle" (concise 2-6 word title), and "tags" (array of 2-3 lowercase single-word tags).';
+    const langInstruction =
+      lang === 'zh'
+        ? 'Write "reflection", "suggestedTitle", and "tags" in natural Simplified Chinese (unless the text is purely English).'
+        : 'Write "reflection", "suggestedTitle", and "tags" in English (unless the text is purely Chinese).';
+    const systemPrompt = `You are an attentive, unhurried reader. Never critique harshly or rewrite the text. Return ONLY valid JSON with keys: "reflection" (1-2 warm, grounded sentences noticing the heart/tone of the piece), "suggestedTitle" (concise title), and "tags" (array of 2-3 short tags). ${langInstruction}`;
     const userPrompt = `Read this piece quietly:\n"""\n${excerpt}\n"""`;
 
     const raw = await callLiveLLM(settings, systemPrompt, userPrompt, 0.55);
@@ -533,7 +618,7 @@ export async function generateReflection(
     }
   }
 
-  return buildLocalReflection(text);
+  return buildLocalReflection(text, lang);
 }
 
 /* ---------------- 4. Post-Writing Polish (Restrained) ---------------- */
@@ -576,14 +661,21 @@ function matchCase(source: string, target: string): string {
   return target;
 }
 
-function localPolish(text: string, mode: PolishMode): { revised: string; summary: string } {
+function localPolish(
+  text: string,
+  mode: PolishMode,
+  lang: Language
+): { revised: string; summary: string } {
   let out = text;
   let editCount = 0;
 
-  // 1. Common mechanical typos
+  // 1. Common mechanical English typos
   for (const [pattern, replacement] of COMMON_TYPOS) {
     out = out.replace(pattern, (matched) => {
-      const next = replacement === 'I' || replacement === "I'm" ? replacement : matchCase(matched, replacement);
+      const next =
+        replacement === 'I' || replacement === "I'm"
+          ? replacement
+          : matchCase(matched, replacement);
       if (next !== matched) editCount++;
       return next;
     });
@@ -595,17 +687,27 @@ function localPolish(text: string, mode: PolishMode): { revised: string; summary
     return word;
   });
 
-  // 3. Multiple inline spaces & space before punctuation
+  // 3. Stray spaces between CJK characters and doubled Chinese punctuation
+  out = out.replace(/([\u4e00-\u9fff]) +([\u4e00-\u9fff])/g, (_m, a: string, b: string) => {
+    editCount++;
+    return `${a}${b}`;
+  });
+  out = out.replace(/([，。！？；：、])\1+/g, (_m, p: string) => {
+    editCount++;
+    return p;
+  });
+
+  // 4. Multiple inline spaces & space before punctuation
   out = out.replace(/([^\n ]) {2,}/g, (_m, ch: string) => {
     editCount++;
     return `${ch} `;
   });
-  out = out.replace(/ +([,.;:!?])/g, (_m, punct: string) => {
+  out = out.replace(/ +([,.;:!?，。！？；：])/g, (_m, punct: string) => {
     editCount++;
     return punct;
   });
 
-  // 4. Capitalize start of sentences after [.!?] + whitespace
+  // 5. Capitalize start of English sentences after [.!?] + whitespace
   out = out.replace(/(^|[.!?]\s+)([a-z])/g, (_full, prefix: string, letter: string) => {
     const cap = letter.toUpperCase();
     if (cap !== letter) editCount++;
@@ -620,6 +722,8 @@ function localPolish(text: string, mode: PolishMode): { revised: string; summary
       [/\bactually,?\s+/gi, ''],
       [/\bbasically,?\s+/gi, ''],
       [/\s+--\s+/g, ' — '],
+      [/的的时候/g, '的时候'],
+      [/其实说实话，?/g, ''],
     ];
 
     for (const [pattern, replacement] of rhythmTweaks) {
@@ -637,41 +741,55 @@ function localPolish(text: string, mode: PolishMode): { revised: string; summary
   if (editCount === 0 || out === text) {
     return {
       revised: text,
-      summary: 'No changes needed — your prose already reads cleanly.',
+      summary:
+        lang === 'zh'
+          ? '文字已经很干净，暂无需调整。'
+          : 'No changes needed — your prose already reads cleanly.',
     };
   }
 
   return {
     revised: out,
     summary:
-      mode === 'typos'
-        ? `Fixed ${editCount} quiet typo or spacing ${editCount === 1 ? 'slip' : 'slips'}.`
-        : `Refined ${editCount} cadence & clarity ${editCount === 1 ? 'detail' : 'details'} while keeping your voice.`,
+      lang === 'zh'
+        ? mode === 'typos'
+          ? `已修正 ${editCount} 处拼写或空格细节。`
+          : `已轻柔梳理 ${editCount} 处语流与表达细节。`
+        : mode === 'typos'
+          ? `Fixed ${editCount} quiet typo or spacing ${editCount === 1 ? 'slip' : 'slips'}.`
+          : `Refined ${editCount} cadence & clarity ${editCount === 1 ? 'detail' : 'details'} while keeping your voice.`,
   };
 }
 
 export async function polishText(
   text: string,
   mode: PolishMode,
-  settings: AiSettings
+  settings: AiSettings,
+  lang: Language = 'zh'
 ): Promise<{ revised: string; summary: string }> {
   if (settings.provider !== 'local' && settings.apiKey.trim()) {
     const systemPrompt =
       mode === 'typos'
-        ? 'You are a strictly restrained copy-editor. Fix ONLY spelling mistakes, duplicated words, punctuation spacing, and obvious grammar slips. Preserve the writer’s exact voice, phrasing, line breaks, and tone. Return ONLY the corrected text without commentary.'
-        : 'You are a strictly restrained prose editor. Gently smooth awkward rhythm and trim unnecessary filler words while preserving the writer’s exact voice, imagery, meaning, and line breaks. Return ONLY the revised text without commentary.';
+        ? 'You are a strictly restrained copy-editor. Fix ONLY spelling mistakes, typos, duplicated words, punctuation spacing, and obvious slips in whatever language the text is written (Chinese or English). Preserve the writer’s exact voice, phrasing, line breaks, and tone. Return ONLY the corrected text without commentary.'
+        : 'You are a strictly restrained prose editor. Gently smooth awkward rhythm and trim unnecessary filler words in whatever language the text is written (Chinese or English) while preserving the writer’s exact voice, imagery, meaning, and line breaks. Return ONLY the revised text without commentary.';
 
     const revised = await callLiveLLM(settings, systemPrompt, text, 0.25);
     const changed = revised.trim() !== text.trim();
     return {
       revised: changed ? revised : text,
       summary: changed
-        ? mode === 'typos'
-          ? 'Lightly corrected typos and punctuation.'
-          : 'Gently smoothed rhythm while preserving your voice.'
-        : 'No changes needed — your prose already reads cleanly.',
+        ? lang === 'zh'
+          ? mode === 'typos'
+            ? '已轻柔修正错别字与标点细节。'
+            : '已在保留原意的前提下轻柔润色语流。'
+          : mode === 'typos'
+            ? 'Lightly corrected typos and punctuation.'
+            : 'Gently smoothed rhythm while preserving your voice.'
+        : lang === 'zh'
+          ? '文字已经很干净，暂无需调整。'
+          : 'No changes needed — your prose already reads cleanly.',
     };
   }
 
-  return localPolish(text, mode);
+  return localPolish(text, mode, lang);
 }

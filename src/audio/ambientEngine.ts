@@ -42,6 +42,7 @@ interface ActiveSoundGraph {
 class AmbientAudioEngine {
   private currentTrackId: AmbientTrackId = 'off';
   private volume = 0.55;
+  private muted = false;
   private activeGraph: ActiveSoundGraph | null = null;
   private masterGain: GainNode | null = null;
   private switchSeq = 0;
@@ -49,7 +50,10 @@ class AmbientAudioEngine {
   private ensureMaster(ctx: AudioContext): GainNode {
     if (!this.masterGain) {
       this.masterGain = ctx.createGain();
-      this.masterGain.gain.setValueAtTime(this.volume, ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(
+        this.muted ? 0 : this.volume,
+        ctx.currentTime
+      );
       this.masterGain.connect(ctx.destination);
     }
     return this.masterGain;
@@ -63,11 +67,27 @@ class AmbientAudioEngine {
     return this.volume;
   }
 
+  public setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (this.masterGain) {
+      const ctx = this.masterGain.context;
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : this.volume,
+        ctx.currentTime,
+        0.06
+      );
+    }
+  }
+
   public setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
     if (this.masterGain) {
       const ctx = this.masterGain.context;
-      this.masterGain.gain.setTargetAtTime(this.volume, ctx.currentTime, 0.08);
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : this.volume,
+        ctx.currentTime,
+        0.08
+      );
     }
   }
 

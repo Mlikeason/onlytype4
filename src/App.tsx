@@ -9,17 +9,29 @@ import {
 } from './ai/calmAiEngine';
 import { ambientEngine, type AmbientTrackId } from './audio/ambientEngine';
 import { ensureAudioReady } from './audio/audioContext';
-import { keystrokeEngine, type KeystrokeProfileId } from './audio/keystrokeEngine';
+import {
+  isValidKeystrokeProfile,
+  keystrokeEngine,
+  type KeystrokeProfileId,
+} from './audio/keystrokeEngine';
 import { AtmosphereCanvas } from './components/AtmosphereCanvas';
 import { ControlRail, type PopoverId } from './components/ControlRail';
 import { deriveDocTitle, DraftsDrawer } from './components/DraftsDrawer';
 import { Editor } from './components/Editor';
+import {
+  IconFeather,
+  IconGlobe,
+  IconSpark,
+  IconUndo,
+  IconVolume,
+} from './components/Icons';
 import { IntroVeil } from './components/IntroVeil';
-import { OnlyTypeWordmark } from './components/Logo';
+import { OnlyTypeLogo } from './components/Logo';
 import { NudgeWhisper } from './components/NudgeWhisper';
 import { PolishWhisper } from './components/PolishWhisper';
 import type { CompanionTab } from './components/QuietCompanionPopover';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { STRINGS } from './i18n';
 import { getThemeById } from './themes/backgrounds';
 import {
   FONT_OPTIONS,
@@ -46,6 +58,7 @@ const DEFAULT_AI_SETTINGS: AiSettings = {
 };
 
 const DEFAULT_PREFS: UserPreferences = {
+  language: 'zh',
   theme: 'white-mist',
   fontFamily: 'eb-garamond',
   fontSize: 22,
@@ -83,7 +96,7 @@ function sanitizeFilename(title: string): string {
   return (
     title
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
       .replace(/^-|-$/g, '')
       .slice(0, 48) || 'onlytype-piece'
   );
@@ -94,18 +107,26 @@ export const App: React.FC = () => {
     'onlytype_preferences_v1',
     DEFAULT_PREFS
   );
-  // Safe merge so existing saved preferences without `ai` upgrade seamlessly
-  const prefs = useMemo<UserPreferences>(
-    () => ({
+  // Safe merge so existing saved preferences without `language` / `ai` or with removed sound IDs upgrade cleanly
+  const prefs = useMemo<UserPreferences>(() => {
+    const rawKeystroke = rawPrefs?.keystrokeProfile ?? DEFAULT_PREFS.keystrokeProfile;
+    const rawLang = rawPrefs?.language;
+    return {
       ...DEFAULT_PREFS,
       ...rawPrefs,
+      language: rawLang === 'en' || rawLang === 'zh' ? rawLang : 'zh',
+      keystrokeProfile: isValidKeystrokeProfile(rawKeystroke)
+        ? rawKeystroke
+        : DEFAULT_PREFS.keystrokeProfile,
       ai: {
         ...DEFAULT_AI_SETTINGS,
         ...(rawPrefs?.ai ?? {}),
       },
-    }),
-    [rawPrefs]
-  );
+    };
+  }, [rawPrefs]);
+
+  const lang = prefs.language;
+  const t = STRINGS[lang];
 
   const [documents, setDocuments] = useLocalStorage<WritingDocument[]>(
     'onlytype_documents_v1',
@@ -122,6 +143,7 @@ export const App: React.FC = () => {
   const [companionTab, setCompanionTab] = useState<CompanionTab>('sense');
   const [draftsOpen, setDraftsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
 
   // Calm AI states
   const [sensedMood, setSensedMood] = useState<MoodProfile>(MOOD_PROFILES.stillness);
@@ -141,7 +163,6 @@ export const App: React.FC = () => {
   const lastMousePosRef = useRef<{ x: number; y: number } | null>(null);
   const lastMoodSoundRef = useRef<string>('stillness');
 
-  // Ensure activeDocId points to a valid document
   const activeDoc = useMemo(() => {
     return documents.find((d) => d.id === activeDocId) ?? documents[0];
   }, [documents, activeDocId]);
@@ -156,6 +177,11 @@ export const App: React.FC = () => {
     }
   }, [activeDoc, activeDocId, documents.length, setActiveDocId, setDocuments]);
 
+  // Sync HTML lang attribute
+  useEffect(() => {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  }, [lang]);
+
   // Reset transient reflection/polish previews when switching documents
   useEffect(() => {
     setReflectionResult(null);
@@ -166,12 +192,14 @@ export const App: React.FC = () => {
     setSelection(null);
   }, [activeDoc?.id]);
 
-  // Sync audio volumes and keystroke profile
+  // Sync audio volumes, mute state, and keystroke profile
   useEffect(() => {
     ambientEngine.setVolume(prefs.ambientVolume);
     keystrokeEngine.setVolume(prefs.keystrokeVolume);
     keystrokeEngine.setProfile(prefs.keystrokeProfile);
-  }, [prefs.ambientVolume, prefs.keystrokeVolume, prefs.keystrokeProfile]);
+    ambientEngine.setMuted(isMuted);
+    keystrokeEngine.setMuted(isMuted);
+  }, [prefs.ambientVolume, prefs.keystrokeVolume, prefs.keystrokeProfile, isMuted]);
 
   // Sync fullscreen state
   useEffect(() => {
@@ -182,13 +210,21 @@ export const App: React.FC = () => {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
+  // Auto-dismiss bottom polish toast after 3 seconds
+  useEffect(() => {
+    if (!polishNotice || polishLoading) return;
+    const timer = window.setTimeout(() => {
+      setPolishNotice(null);
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [polishNotice, polishLoading]);
+
   const theme = useMemo(() => getThemeById(prefs.theme), [prefs.theme]);
   const fontOption = useMemo(
     () => FONT_OPTIONS.find((f) => f.id === prefs.fontFamily) ?? FONT_OPTIONS[0],
     [prefs.fontFamily]
   );
 
-  // Apply CSS custom properties to document root
   const themeStyle = useMemo(
     () =>
       ({
@@ -215,6 +251,7 @@ export const App: React.FC = () => {
 
       if (
         entered &&
+        !isMuted &&
         prefs.ai.sensorySound &&
         prefs.ambientTrack !== 'off' &&
         profile.id !== lastMoodSoundRef.current &&
@@ -233,7 +270,15 @@ export const App: React.FC = () => {
     }, 1400);
 
     return () => window.clearTimeout(timer);
-  }, [content, entered, prefs.ai.enabled, prefs.ai.sensorySound, prefs.ambientTrack, setPrefs]);
+  }, [
+    content,
+    entered,
+    isMuted,
+    prefs.ai.enabled,
+    prefs.ai.sensorySound,
+    prefs.ambientTrack,
+    setPrefs,
+  ]);
 
   // Zen fade: hide UI smoothly while typing, reveal on deliberate mouse move or Escape
   const wakeUi = useCallback(() => {
@@ -245,7 +290,6 @@ export const App: React.FC = () => {
   }, []);
 
   const handleTypingActivity = useCallback(() => {
-    // Clear whisper nudge smoothly when the writer begins typing again
     setNudgeText((prev) => (prev ? null : prev));
     if (activePopover !== null || draftsOpen) return;
     setUiAwake(false);
@@ -260,17 +304,21 @@ export const App: React.FC = () => {
     if (!prefs.ai.enabled || nudgeLoading) return;
     setNudgeLoading(true);
     try {
-      const question = await generateNudge(content, prefs.ai, nudgeHistory);
+      const question = await generateNudge(content, prefs.ai, nudgeHistory, lang);
       setNudgeText(question);
       setNudgeHistory((prev) => [...prev.slice(-10), question]);
     } catch (err) {
       setNudgeText(
-        err instanceof Error ? err.message : 'Unable to reach AI provider right now.'
+        err instanceof Error
+          ? err.message
+          : lang === 'zh'
+            ? '暂时无法连接到 AI 服务。'
+            : 'Unable to reach AI provider right now.'
       );
     } finally {
       setNudgeLoading(false);
     }
-  }, [content, nudgeHistory, nudgeLoading, prefs.ai]);
+  }, [content, lang, nudgeHistory, nudgeLoading, prefs.ai]);
 
   useEffect(() => {
     if (!entered) return;
@@ -313,6 +361,7 @@ export const App: React.FC = () => {
     setUiAwake(true);
 
     if (withAudio) {
+      setIsMuted(false);
       await ensureAudioReady();
       const targetAmbient: AmbientTrackId =
         prefs.ambientTrack === 'off' ? 'omm-drift' : prefs.ambientTrack;
@@ -325,20 +374,64 @@ export const App: React.FC = () => {
         ambientTrack: targetAmbient,
         keystrokeProfile: targetKeystroke,
       }));
+      ambientEngine.setMuted(false);
+      keystrokeEngine.setMuted(false);
       ambientEngine.setVolume(prefs.ambientVolume);
       keystrokeEngine.setVolume(prefs.keystrokeVolume);
       keystrokeEngine.setProfile(targetKeystroke);
       void ambientEngine.setTrack(targetAmbient);
     } else {
+      setIsMuted(true);
       setPrefs((p) => ({
         ...DEFAULT_PREFS,
         ...p,
         ambientTrack: 'off',
         keystrokeProfile: 'off',
       }));
+      ambientEngine.setMuted(true);
+      keystrokeEngine.setMuted(true);
       ambientEngine.stop();
       keystrokeEngine.setProfile('off');
     }
+  };
+
+  const handleToggleMute = async () => {
+    const currentlySilent =
+      isMuted ||
+      (prefs.ambientTrack === 'off' && prefs.keystrokeProfile === 'off');
+
+    if (!currentlySilent) {
+      setIsMuted(true);
+      ambientEngine.setMuted(true);
+      keystrokeEngine.setMuted(true);
+      return;
+    }
+
+    setIsMuted(false);
+    ambientEngine.setMuted(false);
+    keystrokeEngine.setMuted(false);
+    await ensureAudioReady();
+
+    if (prefs.ambientTrack === 'off' && prefs.keystrokeProfile === 'off') {
+      setPrefs((p) => ({
+        ...DEFAULT_PREFS,
+        ...p,
+        ambientTrack: 'omm-drift',
+        keystrokeProfile: 'vintage-olivetti',
+      }));
+      keystrokeEngine.setProfile('vintage-olivetti');
+      void ambientEngine.setTrack('omm-drift');
+    } else if (prefs.ambientTrack !== 'off') {
+      void ambientEngine.setTrack(prefs.ambientTrack);
+    }
+  };
+
+  const handleToggleLang = () => {
+    setPrefs((p) => ({
+      ...DEFAULT_PREFS,
+      ...p,
+      language: lang === 'zh' ? 'en' : 'zh',
+    }));
   };
 
   const updateActiveContent = useCallback(
@@ -361,11 +454,15 @@ export const App: React.FC = () => {
     setReflectionLoading(true);
     setReflectionError(null);
     try {
-      const res = await generateReflection(content, prefs.ai);
+      const res = await generateReflection(content, prefs.ai, lang);
       setReflectionResult(res);
     } catch (err) {
       setReflectionError(
-        err instanceof Error ? err.message : 'Unable to generate reflection.'
+        err instanceof Error
+          ? err.message
+          : lang === 'zh'
+            ? '暂时无法生成读后感。'
+            : 'Unable to generate reflection.'
       );
     } finally {
       setReflectionLoading(false);
@@ -398,14 +495,13 @@ export const App: React.FC = () => {
       updateActiveContent(top.beforeContent);
       setSelection(null);
       setPolishNotice({
-        summary: 'Restored original text.',
-        canUndo: remaining.length > 0,
+        summary: STRINGS[lang].whispers.restored,
+        canUndo: false,
       });
       return remaining;
     });
-  }, [updateActiveContent]);
+  }, [lang, updateActiveContent]);
 
-  // Allow Cmd/Ctrl+Z to undo the most recent AI polish when content hasn't diverged
   useEffect(() => {
     if (!entered || polishUndoStack.length === 0) return;
     const onUndoKey = (e: KeyboardEvent) => {
@@ -436,7 +532,7 @@ export const App: React.FC = () => {
     setPolishLoading(true);
     setPolishError(null);
     try {
-      const { revised, summary } = await polishText(targetText, mode, prefs.ai);
+      const { revised, summary } = await polishText(targetText, mode, prefs.ai, lang);
       if (revised !== targetText) {
         const nextContent =
           beforeContent.slice(rangeStart, rangeEnd) === targetText
@@ -451,11 +547,15 @@ export const App: React.FC = () => {
         setSelection(null);
         setPolishNotice({ summary, canUndo: true });
       } else {
-        setPolishNotice({ summary, canUndo: polishUndoStack.length > 0 });
+        setPolishNotice({ summary, canUndo: false });
       }
     } catch (err) {
       setPolishError(
-        err instanceof Error ? err.message : 'Unable to polish right now.'
+        err instanceof Error
+          ? err.message
+          : lang === 'zh'
+            ? '暂时无法进行润色。'
+            : 'Unable to polish right now.'
       );
     } finally {
       setPolishLoading(false);
@@ -527,25 +627,32 @@ export const App: React.FC = () => {
 
   const handleSelectAmbient = (trackId: AmbientTrackId) => {
     setPrefs((p) => ({ ...DEFAULT_PREFS, ...p, ambientTrack: trackId }));
+    if (trackId !== 'off' && isMuted) {
+      setIsMuted(false);
+      ambientEngine.setMuted(false);
+      keystrokeEngine.setMuted(false);
+    }
     void ambientEngine.setTrack(trackId);
   };
 
   const handleSelectKeystroke = (profileId: KeystrokeProfileId) => {
     setPrefs((p) => ({ ...DEFAULT_PREFS, ...p, keystrokeProfile: profileId }));
+    if (profileId !== 'off' && isMuted) {
+      setIsMuted(false);
+      ambientEngine.setMuted(false);
+      keystrokeEngine.setMuted(false);
+    }
     keystrokeEngine.setProfile(profileId);
     if (profileId !== 'off') {
       void keystrokeEngine.preview(profileId);
     }
   };
 
-  const wordCount = useMemo(() => {
-    const trimmed = content.trim();
-    return trimmed ? trimmed.split(/\s+/).length : 0;
-  }, [content]);
-  const readMinutes = Math.max(1, Math.ceil(wordCount / 220));
-
   const moodTintGradient =
     theme.mode === 'dark' ? sensedMood.darkTint : sensedMood.lightTint;
+
+  const effectiveMuted =
+    isMuted || (prefs.ambientTrack === 'off' && prefs.keystrokeProfile === 'off');
 
   return (
     <div
@@ -565,7 +672,13 @@ export const App: React.FC = () => {
       <div className="paper-grain" aria-hidden="true" />
       <AtmosphereCanvas theme={theme} ambientTrack={prefs.ambientTrack} />
 
-      {!entered && <IntroVeil onEnter={handleEnterStudio} />}
+      {!entered && (
+        <IntroVeil
+          lang={lang}
+          onToggleLang={handleToggleLang}
+          onEnter={handleEnterStudio}
+        />
+      )}
 
       {entered && (
         <>
@@ -574,10 +687,79 @@ export const App: React.FC = () => {
               uiAwake || activePopover !== null ? 'is-visible' : 'is-hidden'
             }`}
           >
-            <OnlyTypeWordmark logoSize={26} />
+            <OnlyTypeLogo size={26} className="onlytype-logo-mark" />
           </header>
 
+          <div
+            className={`top-quick-actions ${
+              uiAwake || activePopover !== null ? 'is-visible' : 'is-hidden'
+            }`}
+            onMouseDown={(e) => e.preventDefault()}
+            role="toolbar"
+            aria-label="Quick studio tools"
+          >
+            {prefs.ai.enabled && (
+              <>
+                <button
+                  type="button"
+                  className="top-quick-btn"
+                  disabled={!content.trim() || polishLoading}
+                  onClick={() => void handleTriggerPolish('typos')}
+                  title={selection ? t.topBar.fixSelectionTitle : t.topBar.fixPieceTitle}
+                  aria-label={selection ? t.topBar.fixSelectionTitle : t.topBar.fixPieceTitle}
+                >
+                  <IconFeather size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="top-quick-btn"
+                  disabled={!content.trim() || polishLoading}
+                  onClick={() => void handleTriggerPolish('rhythm')}
+                  title={
+                    selection ? t.topBar.polishSelectionTitle : t.topBar.polishPieceTitle
+                  }
+                  aria-label={
+                    selection ? t.topBar.polishSelectionTitle : t.topBar.polishPieceTitle
+                  }
+                >
+                  <IconSpark size={14} />
+                </button>
+                {polishUndoStack.length > 0 && (
+                  <button
+                    type="button"
+                    className="top-quick-btn"
+                    onClick={handleUndoPolish}
+                    title={t.topBar.undoTitle}
+                    aria-label={t.topBar.undoTitle}
+                  >
+                    <IconUndo size={14} />
+                  </button>
+                )}
+              </>
+            )}
+
+            <button
+              type="button"
+              className={`top-quick-btn ${effectiveMuted ? 'is-muted' : ''}`}
+              onClick={() => void handleToggleMute()}
+              title={effectiveMuted ? t.topBar.unmuteTitle : t.topBar.muteTitle}
+              aria-label={effectiveMuted ? t.topBar.unmuteTitle : t.topBar.muteTitle}
+            >
+              <IconVolume size={14} muted={effectiveMuted} />
+            </button>
+            <button
+              type="button"
+              className="top-quick-btn"
+              onClick={handleToggleLang}
+              title={t.topBar.switchLangTitle}
+              aria-label={t.topBar.switchLangTitle}
+            >
+              <IconGlobe size={14} />
+            </button>
+          </div>
+
           <Editor
+            lang={lang}
             content={content}
             fontFamilyCss={fontOption.cssFamily}
             fontSize={prefs.fontSize}
@@ -595,6 +777,7 @@ export const App: React.FC = () => {
           />
 
           <NudgeWhisper
+            lang={lang}
             question={nudgeText}
             loading={nudgeLoading}
             onRefresh={() => void handleTriggerNudge()}
@@ -602,6 +785,7 @@ export const App: React.FC = () => {
           />
 
           <PolishWhisper
+            lang={lang}
             loading={polishLoading}
             notice={polishNotice}
             onUndo={handleUndoPolish}
@@ -609,6 +793,7 @@ export const App: React.FC = () => {
           />
 
           <ControlRail
+            lang={lang}
             visible={uiAwake}
             preferences={prefs}
             isFullscreen={isFullscreen}
@@ -656,13 +841,13 @@ export const App: React.FC = () => {
             onOpenDrafts={() => setDraftsOpen(true)}
             onExportTxt={() => {
               const title = sanitizeFilename(
-                activeDoc?.customTitle || deriveDocTitle(content)
+                activeDoc?.customTitle || deriveDocTitle(content, t.drafts.untitled)
               );
               downloadFile(`${title}.txt`, content, 'text/plain;charset=utf-8');
             }}
             onExportMarkdown={() => {
               const title = sanitizeFilename(
-                activeDoc?.customTitle || deriveDocTitle(content)
+                activeDoc?.customTitle || deriveDocTitle(content, t.drafts.untitled)
               );
               downloadFile(`${title}.md`, content, 'text/markdown;charset=utf-8');
             }}
@@ -674,23 +859,13 @@ export const App: React.FC = () => {
             className={`bottom-whisper ${
               uiAwake || activePopover !== null ? 'is-visible' : 'is-hidden'
             }`}
+            aria-label={t.bottom.chars(content.length)}
           >
-            <span>
-              {wordCount} {wordCount === 1 ? 'word' : 'words'}
-            </span>
-            <span className="bottom-whisper__dot">·</span>
-            <span>{content.length} chars</span>
-            {wordCount > 0 && (
-              <>
-                <span className="bottom-whisper__dot">·</span>
-                <span>{readMinutes} min read</span>
-              </>
-            )}
-            <span className="bottom-whisper__dot">·</span>
-            <span>Saved locally</span>
+            <span>{content.length}</span>
           </footer>
 
           <DraftsDrawer
+            lang={lang}
             open={draftsOpen}
             documents={documents}
             activeDocId={activeDoc?.id ?? ''}
