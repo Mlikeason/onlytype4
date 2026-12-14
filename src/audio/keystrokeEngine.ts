@@ -1,7 +1,17 @@
-import { ensureAudioReady, getWhiteNoiseBuffer } from './audioContext';
+import {
+  ensureAudioReady,
+  getCrispImpulseBuffer,
+  getRunningAudioContext,
+  getWhiteNoiseBuffer,
+} from './audioContext';
 
 export type KeystrokeProfileId =
   | 'off'
+  | 'omm-crisp'
+  | 'silver-reed'
+  | 'ivory-click'
+  | 'bamboo-tick'
+  | 'crystal-tap'
   | 'vintage-olivetti'
   | 'remington-heavy'
   | 'underwood-crisp'
@@ -15,6 +25,31 @@ export interface KeystrokeProfile {
 }
 
 export const KEYSTROKE_PROFILES: KeystrokeProfile[] = [
+  {
+    id: 'omm-crisp',
+    name: 'Omm Crisp',
+    subtitle: 'Ultra-dry paper click, zero low-end mud',
+  },
+  {
+    id: 'silver-reed',
+    name: 'Silver-Reed Snap',
+    subtitle: 'Featherlight portable steel bar & ink strike',
+  },
+  {
+    id: 'ivory-click',
+    name: 'Ivory Click',
+    subtitle: 'Ceramic keycap leaf-spring & clean rebound',
+  },
+  {
+    id: 'bamboo-tick',
+    name: 'Bamboo Tick',
+    subtitle: 'Zen dry bamboo tap & clear hollow partials',
+  },
+  {
+    id: 'crystal-tap',
+    name: 'Crystal Tap',
+    subtitle: 'Crisp tactile click with subtle glass pentatonic shimmer',
+  },
   {
     id: 'vintage-olivetti',
     name: 'Vintage Olivetti',
@@ -48,11 +83,15 @@ export function isValidKeystrokeProfile(id: string): id is KeystrokeProfileId {
 
 export type KeyKind = 'char' | 'space' | 'enter' | 'backspace';
 
+const CRYSTAL_PENTATONIC_HZ = [2093.0, 2349.32, 2637.02, 3135.96, 3520.0];
+
 class KeystrokeAudioEngine {
-  private profile: KeystrokeProfileId = 'vintage-olivetti';
+  private profile: KeystrokeProfileId = 'omm-crisp';
   private volume = 0.65;
   private muted = false;
   private masterGain: GainNode | null = null;
+  private previewTimers: number[] = [];
+  private crystalNoteIdx = 0;
 
   private getOutputBus(ctx: AudioContext): GainNode {
     if (!this.masterGain || this.masterGain.context !== ctx) {
@@ -69,7 +108,7 @@ class KeystrokeAudioEngine {
   public setProfile(profileId: KeystrokeProfileId): void {
     this.profile = isValidKeystrokeProfile(profileId)
       ? profileId
-      : 'vintage-olivetti';
+      : 'omm-crisp';
   }
 
   public getProfile(): KeystrokeProfileId {
@@ -83,7 +122,7 @@ class KeystrokeAudioEngine {
       this.masterGain.gain.setTargetAtTime(
         this.muted ? 0 : this.volume,
         ctx.currentTime,
-        0.02
+        0.015
       );
     }
   }
@@ -95,7 +134,7 @@ class KeystrokeAudioEngine {
       this.masterGain.gain.setTargetAtTime(
         this.muted ? 0 : this.volume,
         ctx.currentTime,
-        0.02
+        0.015
       );
     }
   }
@@ -104,22 +143,50 @@ class KeystrokeAudioEngine {
     return this.volume;
   }
 
-  public async play(
+  public play(
     kind: KeyKind = 'char',
     overrideProfile?: KeystrokeProfileId
-  ): Promise<void> {
+  ): void | Promise<void> {
     if (this.muted) return;
     const requested = overrideProfile ?? this.profile;
-    const active = isValidKeystrokeProfile(requested)
-      ? requested
-      : 'vintage-olivetti';
+    const active = isValidKeystrokeProfile(requested) ? requested : 'omm-crisp';
     if (active === 'off' || this.volume <= 0.001) return;
 
-    const ctx = await ensureAudioReady();
+    const runningCtx = getRunningAudioContext();
+    if (runningCtx) {
+      this.triggerSound(runningCtx, kind, active);
+      return;
+    }
+
+    return ensureAudioReady().then((ctx) => {
+      this.triggerSound(ctx, kind, active);
+    });
+  }
+
+  private triggerSound(
+    ctx: AudioContext,
+    kind: KeyKind,
+    active: Exclude<KeystrokeProfileId, 'off'>
+  ): void {
     const out = this.getOutputBus(ctx);
-    const jitter = 0.94 + Math.random() * 0.12;
+    const jitter = 0.95 + Math.random() * 0.1;
 
     switch (active) {
+      case 'omm-crisp':
+        this.playOmmCrisp(ctx, out, kind, jitter);
+        break;
+      case 'silver-reed':
+        this.playSilverReed(ctx, out, kind, jitter);
+        break;
+      case 'ivory-click':
+        this.playIvoryClick(ctx, out, kind, jitter);
+        break;
+      case 'bamboo-tick':
+        this.playBambooTick(ctx, out, kind, jitter);
+        break;
+      case 'crystal-tap':
+        this.playCrystalTap(ctx, out, kind, jitter);
+        break;
       case 'vintage-olivetti':
         this.playOlivetti(ctx, out, kind, jitter);
         break;
@@ -139,14 +206,100 @@ class KeystrokeAudioEngine {
   }
 
   /**
-   * Plays a crisp 3-tap + Enter preview when selecting a typewriter sound.
+   * Cancels any queued preview and plays a crisp 5-key typing cadence.
    */
-  public async preview(profileId: KeystrokeProfileId): Promise<void> {
+  public preview(profileId: KeystrokeProfileId): void {
+    for (const id of this.previewTimers) {
+      window.clearTimeout(id);
+    }
+    this.previewTimers = [];
+
     if (profileId === 'off') return;
-    await this.play('char', profileId);
-    window.setTimeout(() => void this.play('char', profileId), 115);
-    window.setTimeout(() => void this.play('space', profileId), 230);
-    window.setTimeout(() => void this.play('enter', profileId), 360);
+    void this.play('char', profileId);
+    this.previewTimers.push(
+      window.setTimeout(() => void this.play('char', profileId), 90),
+      window.setTimeout(() => void this.play('char', profileId), 175),
+      window.setTimeout(() => void this.play('space', profileId), 275),
+      window.setTimeout(() => void this.play('enter', profileId), 400)
+    );
+  }
+
+  private connectWithPan(
+    ctx: AudioContext,
+    node: AudioNode,
+    pan: number,
+    out: AudioNode
+  ): void {
+    if (typeof ctx.createStereoPanner === 'function' && Math.abs(pan) > 0.005) {
+      try {
+        const panner = ctx.createStereoPanner();
+        panner.pan.value = Math.max(-1, Math.min(1, pan));
+        node.connect(panner);
+        panner.connect(out);
+        return;
+      } catch {
+        // Fallback to direct connection if StereoPanner fails
+      }
+    }
+    node.connect(out);
+  }
+
+  private playCrispImpulse(
+    ctx: AudioContext,
+    out: AudioNode,
+    when: number,
+    duration: number,
+    filterType: BiquadFilterType,
+    freq: number,
+    q: number,
+    gainPeak: number,
+    pan = 0
+  ): void {
+    const src = ctx.createBufferSource();
+    src.buffer = getCrispImpulseBuffer(ctx);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.value = freq;
+    filter.Q.value = q;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(gainPeak, when + 0.00015);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+
+    src.connect(filter);
+    filter.connect(g);
+    this.connectWithPan(ctx, g, pan, out);
+
+    src.start(when);
+    src.stop(when + Math.min(0.018, duration + 0.005));
+  }
+
+  private playModalPing(
+    ctx: AudioContext,
+    out: AudioNode,
+    when: number,
+    freq: number,
+    duration: number,
+    gainPeak: number,
+    type: OscillatorType = 'sine',
+    pan = 0
+  ): void {
+    const osc = ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, when);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(gainPeak, when + 0.0002);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
+
+    osc.connect(g);
+    this.connectWithPan(ctx, g, pan, out);
+
+    osc.start(when);
+    osc.stop(when + duration + 0.004);
   }
 
   private playNoiseBurst(
@@ -168,7 +321,7 @@ class KeystrokeAudioEngine {
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, when);
-    g.gain.linearRampToValueAtTime(gainPeak, when + 0.0015);
+    g.gain.linearRampToValueAtTime(gainPeak, when + 0.0003);
     g.gain.exponentialRampToValueAtTime(0.0001, when + duration);
 
     src.connect(filter);
@@ -177,6 +330,190 @@ class KeystrokeAudioEngine {
 
     src.start(when, Math.random() * 2.5);
     src.stop(when + duration + 0.01);
+  }
+
+  private playOmmCrisp(
+    ctx: AudioContext,
+    out: GainNode,
+    kind: KeyKind,
+    jitter: number
+  ): void {
+    const now = ctx.currentTime;
+    const pan = (Math.random() - 0.5) * 0.18;
+
+    if (kind === 'enter') {
+      this.playCrispImpulse(ctx, out, now, 0.007, 'bandpass', 3600 * jitter, 2.4, 0.58, pan);
+      this.playModalPing(ctx, out, now, 3100 * jitter, 0.008, 0.14, 'sine', pan);
+      this.playModalPing(ctx, out, now, 620 * jitter, 0.009, 0.12, 'triangle', pan);
+      // Tight dry roller advance tick
+      this.playCrispImpulse(ctx, out, now + 0.024, 0.006, 'highpass', 4800 * jitter, 1.8, 0.34, -pan);
+      this.playModalPing(ctx, out, now + 0.024, 4600 * jitter, 0.007, 0.08, 'sine', -pan);
+      return;
+    }
+
+    if (kind === 'space') {
+      this.playCrispImpulse(ctx, out, now, 0.008, 'bandpass', 1450 * jitter, 2.2, 0.46, pan);
+      this.playCrispImpulse(ctx, out, now, 0.006, 'bandpass', 3100 * jitter, 2.6, 0.28, pan);
+      this.playModalPing(ctx, out, now, 760 * jitter, 0.009, 0.12, 'triangle', pan);
+      return;
+    }
+
+    if (kind === 'backspace') {
+      this.playCrispImpulse(ctx, out, now, 0.006, 'highpass', 4800 * jitter, 1.9, 0.44, pan);
+      this.playModalPing(ctx, out, now, 5200 * jitter, 0.006, 0.07, 'sine', pan);
+      return;
+    }
+
+    this.playCrispImpulse(ctx, out, now, 0.007, 'bandpass', 3500 * jitter, 2.6, 0.56, pan);
+    this.playModalPing(ctx, out, now, 3400 * jitter, 0.007, 0.11, 'sine', pan);
+    this.playModalPing(ctx, out, now, 6200 * jitter, 0.006, 0.07, 'sine', pan);
+    this.playModalPing(ctx, out, now, 680 * jitter, 0.008, 0.09, 'triangle', pan);
+  }
+
+  private playSilverReed(
+    ctx: AudioContext,
+    out: GainNode,
+    kind: KeyKind,
+    jitter: number
+  ): void {
+    const now = ctx.currentTime;
+    const pan = (Math.random() - 0.5) * 0.2;
+
+    if (kind === 'enter') {
+      this.playCrispImpulse(ctx, out, now, 0.008, 'highpass', 4400 * jitter, 2.4, 0.54, pan);
+      this.playModalPing(ctx, out, now, 4500 * jitter, 0.009, 0.13, 'sine', pan);
+      this.playCrispImpulse(ctx, out, now + 0.026, 0.007, 'bandpass', 3100 * jitter, 3.0, 0.36, -pan);
+      this.playModalPing(ctx, out, now + 0.026, 2600 * jitter, 0.008, 0.09, 'triangle', -pan);
+      return;
+    }
+
+    if (kind === 'space') {
+      this.playCrispImpulse(ctx, out, now, 0.008, 'bandpass', 2200 * jitter, 2.5, 0.44, pan);
+      this.playModalPing(ctx, out, now, 1180 * jitter, 0.008, 0.11, 'triangle', pan);
+      return;
+    }
+
+    if (kind === 'backspace') {
+      this.playCrispImpulse(ctx, out, now, 0.006, 'highpass', 5600 * jitter, 2.2, 0.42, pan);
+      return;
+    }
+
+    this.playCrispImpulse(ctx, out, now, 0.008, 'bandpass', 2750 * jitter, 2.4, 0.48, pan);
+    this.playCrispImpulse(ctx, out, now, 0.006, 'highpass', 5200 * jitter, 2.6, 0.42, pan);
+    this.playModalPing(ctx, out, now, 4800 * jitter, 0.008, 0.12, 'sine', pan);
+    this.playModalPing(ctx, out, now, 8400 * jitter, 0.007, 0.07, 'sine', pan);
+    this.playModalPing(ctx, out, now, 2600 * jitter, 0.009, 0.09, 'triangle', pan);
+  }
+
+  private playIvoryClick(
+    ctx: AudioContext,
+    out: GainNode,
+    kind: KeyKind,
+    jitter: number
+  ): void {
+    const now = ctx.currentTime;
+    const pan = (Math.random() - 0.5) * 0.16;
+
+    if (kind === 'enter') {
+      this.playCrispImpulse(ctx, out, now, 0.006, 'bandpass', 5400 * jitter, 3.0, 0.54, pan);
+      this.playModalPing(ctx, out, now, 1850 * jitter, 0.007, 0.16, 'triangle', pan);
+      this.playCrispImpulse(ctx, out, now + 0.014, 0.005, 'highpass', 6200 * jitter, 2.2, 0.2, -pan);
+      return;
+    }
+
+    if (kind === 'space') {
+      this.playCrispImpulse(ctx, out, now, 0.007, 'bandpass', 1900 * jitter, 2.5, 0.46, pan);
+      this.playModalPing(ctx, out, now, 1100 * jitter, 0.008, 0.14, 'triangle', pan);
+      this.playCrispImpulse(ctx, out, now + 0.007, 0.005, 'bandpass', 4200 * jitter, 2.4, 0.14, pan);
+      return;
+    }
+
+    if (kind === 'backspace') {
+      this.playCrispImpulse(ctx, out, now, 0.005, 'bandpass', 5800 * jitter, 2.8, 0.44, pan);
+      this.playModalPing(ctx, out, now, 2400 * jitter, 0.006, 0.1, 'sine', pan);
+      return;
+    }
+
+    this.playCrispImpulse(ctx, out, now, 0.006, 'bandpass', 5600 * jitter, 3.2, 0.52, pan);
+    this.playModalPing(ctx, out, now, 1900 * jitter, 0.006, 0.15, 'triangle', pan);
+    // Dry tactile leaf-spring rebound (-12 dB)
+    this.playCrispImpulse(ctx, out, now + 0.006, 0.005, 'bandpass', 4900 * jitter, 2.6, 0.14, -pan);
+  }
+
+  private playBambooTick(
+    ctx: AudioContext,
+    out: GainNode,
+    kind: KeyKind,
+    jitter: number
+  ): void {
+    const now = ctx.currentTime;
+    const pan = (Math.random() - 0.5) * 0.2;
+
+    if (kind === 'enter') {
+      this.playCrispImpulse(ctx, out, now, 0.008, 'bandpass', 2600 * jitter, 2.8, 0.44, pan);
+      this.playModalPing(ctx, out, now, 1220 * jitter, 0.012, 0.2, 'sine', pan);
+      this.playModalPing(ctx, out, now, 2650 * jitter, 0.01, 0.11, 'sine', pan);
+      this.playModalPing(ctx, out, now + 0.025, 1680 * jitter, 0.009, 0.12, 'sine', -pan);
+      return;
+    }
+
+    if (kind === 'space') {
+      this.playCrispImpulse(ctx, out, now, 0.008, 'bandpass', 1500 * jitter, 2.4, 0.36, pan);
+      this.playModalPing(ctx, out, now, 780 * jitter, 0.012, 0.2, 'sine', pan);
+      this.playModalPing(ctx, out, now, 1900 * jitter, 0.009, 0.09, 'sine', pan);
+      return;
+    }
+
+    if (kind === 'backspace') {
+      this.playCrispImpulse(ctx, out, now, 0.006, 'bandpass', 3600 * jitter, 2.6, 0.36, pan);
+      this.playModalPing(ctx, out, now, 2150 * jitter, 0.008, 0.12, 'sine', pan);
+      return;
+    }
+
+    this.playCrispImpulse(ctx, out, now, 0.007, 'bandpass', 2900 * jitter, 2.8, 0.4, pan);
+    this.playModalPing(ctx, out, now, 1350 * jitter, 0.011, 0.2, 'sine', pan);
+    this.playModalPing(ctx, out, now, 2850 * jitter, 0.01, 0.11, 'sine', pan);
+    this.playModalPing(ctx, out, now, 5100 * jitter, 0.008, 0.06, 'sine', pan);
+  }
+
+  private playCrystalTap(
+    ctx: AudioContext,
+    out: GainNode,
+    kind: KeyKind,
+    jitter: number
+  ): void {
+    const now = ctx.currentTime;
+    const pan = (Math.random() - 0.5) * 0.22;
+
+    if (kind === 'enter') {
+      const noteA = CRYSTAL_PENTATONIC_HZ[this.crystalNoteIdx % CRYSTAL_PENTATONIC_HZ.length];
+      const noteB =
+        CRYSTAL_PENTATONIC_HZ[(this.crystalNoteIdx + 2) % CRYSTAL_PENTATONIC_HZ.length];
+      this.crystalNoteIdx = (this.crystalNoteIdx + 1) % CRYSTAL_PENTATONIC_HZ.length;
+      this.playCrispImpulse(ctx, out, now, 0.006, 'highpass', 4200 * jitter, 2.4, 0.44, pan);
+      this.playModalPing(ctx, out, now, noteA, 0.024, 0.09, 'sine', pan);
+      this.playCrispImpulse(ctx, out, now + 0.022, 0.005, 'highpass', 4800 * jitter, 2.2, 0.26, -pan);
+      this.playModalPing(ctx, out, now + 0.022, noteB, 0.026, 0.08, 'sine', -pan);
+      return;
+    }
+
+    if (kind === 'space') {
+      const baseHz = CRYSTAL_PENTATONIC_HZ[this.crystalNoteIdx % CRYSTAL_PENTATONIC_HZ.length] * 0.75;
+      this.playCrispImpulse(ctx, out, now, 0.007, 'bandpass', 2600 * jitter, 2.4, 0.36, pan);
+      this.playModalPing(ctx, out, now, baseHz, 0.02, 0.075, 'sine', pan);
+      return;
+    }
+
+    if (kind === 'backspace') {
+      this.playCrispImpulse(ctx, out, now, 0.005, 'highpass', 5200 * jitter, 2.2, 0.36, pan);
+      this.playModalPing(ctx, out, now, 3135.96 * jitter, 0.014, 0.06, 'sine', pan);
+      return;
+    }
+
+    const shimmerHz = CRYSTAL_PENTATONIC_HZ[this.crystalNoteIdx % CRYSTAL_PENTATONIC_HZ.length];
+    this.crystalNoteIdx = (this.crystalNoteIdx + 1) % CRYSTAL_PENTATONIC_HZ.length;
+    this.playCrispImpulse(ctx, out, now, 0.006, 'highpass', 4200 * jitter, 2.6, 0.46, pan);
+    this.playModalPing(ctx, out, now, shimmerHz, 0.022, 0.085, 'sine', pan);
   }
 
   private playOlivetti(

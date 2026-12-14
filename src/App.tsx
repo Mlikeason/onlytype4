@@ -71,7 +71,7 @@ const DEFAULT_PREFS: UserPreferences = {
   columnWidth: 680,
   ambientTrack: 'felt-piano',
   ambientVolume: 0.52,
-  keystrokeProfile: 'vintage-olivetti',
+  keystrokeProfile: 'omm-crisp',
   keystrokeVolume: 0.65,
   ai: DEFAULT_AI_SETTINGS,
 };
@@ -390,7 +390,7 @@ export const App: React.FC = () => {
       const targetAmbient: AmbientTrackId =
         prefs.ambientTrack === 'off' ? 'felt-piano' : prefs.ambientTrack;
       const targetKeystroke: KeystrokeProfileId =
-        prefs.keystrokeProfile === 'off' ? 'vintage-olivetti' : prefs.keystrokeProfile;
+        prefs.keystrokeProfile === 'off' ? 'omm-crisp' : prefs.keystrokeProfile;
 
       setPrefs((p) => ({
         ...DEFAULT_PREFS,
@@ -441,9 +441,9 @@ export const App: React.FC = () => {
         ...DEFAULT_PREFS,
         ...p,
         ambientTrack: 'felt-piano',
-        keystrokeProfile: 'vintage-olivetti',
+        keystrokeProfile: 'omm-crisp',
       }));
-      keystrokeEngine.setProfile('vintage-olivetti');
+      keystrokeEngine.setProfile('omm-crisp');
       void ambientEngine.setTrack('felt-piano');
     } else if (prefs.ambientTrack !== 'off') {
       void ambientEngine.setTrack(prefs.ambientTrack);

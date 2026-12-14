@@ -7,15 +7,24 @@ let whiteNoiseBuffer: AudioBuffer | null = null;
 let pinkNoiseBuffer: AudioBuffer | null = null;
 let brownNoiseBuffer: AudioBuffer | null = null;
 let reverbIRBuffer: AudioBuffer | null = null;
+let crispImpulseBuffer: AudioBuffer | null = null;
 
 export function getAudioContext(): AudioContext {
   if (!sharedCtx) {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    sharedCtx = new AudioCtx();
+    try {
+      sharedCtx = new AudioCtx({ latencyHint: 'interactive' });
+    } catch {
+      sharedCtx = new AudioCtx();
+    }
   }
   return sharedCtx;
+}
+
+export function getRunningAudioContext(): AudioContext | null {
+  return sharedCtx && sharedCtx.state === 'running' ? sharedCtx : null;
 }
 
 export async function ensureAudioReady(): Promise<AudioContext> {
@@ -109,5 +118,32 @@ export function getReverbIR(ctx: AudioContext): AudioBuffer {
     }
   }
   reverbIRBuffer = buffer;
+  return buffer;
+}
+
+/**
+ * Generates an ~18ms crisp dry mechanical contact transient impulse
+ * (immediate sample-0 peak decaying over 1.8ms with micro high-frequency texture).
+ */
+export function getCrispImpulseBuffer(ctx: AudioContext): AudioBuffer {
+  if (crispImpulseBuffer && crispImpulseBuffer.sampleRate === ctx.sampleRate) {
+    return crispImpulseBuffer;
+  }
+  const length = Math.max(128, Math.floor(ctx.sampleRate * 0.018));
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  const tauSamples = ctx.sampleRate * 0.0018;
+  for (let i = 0; i < length; i++) {
+    const env = Math.exp(-i / tauSamples);
+    if (i === 0) {
+      data[i] = 1.0;
+    } else if (i === 1) {
+      data[i] = -0.82;
+    } else {
+      const microTexture = Math.random() * 2 - 1;
+      data[i] = microTexture * env;
+    }
+  }
+  crispImpulseBuffer = buffer;
   return buffer;
 }
