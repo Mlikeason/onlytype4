@@ -71,7 +71,7 @@ const DEFAULT_PREFS: UserPreferences = {
   columnWidth: 680,
   ambientTrack: 'felt-piano',
   ambientVolume: 0.52,
-  keystrokeProfile: 'omm-crisp',
+  keystrokeProfile: 'olivetti-crisp',
   keystrokeVolume: 0.65,
   ai: DEFAULT_AI_SETTINGS,
 };
@@ -145,6 +145,8 @@ export const App: React.FC = () => {
 
   const [entered, setEntered] = useState(false);
   const [uiAwake, setUiAwake] = useState(true);
+  const [hasStartedTyping, setHasStartedTyping] = useState(false);
+  const [railEdgeActive, setRailEdgeActive] = useState(false);
   const [activePopover, setActivePopover] = useState<PopoverId>(null);
   const [companionTab, setCompanionTab] = useState<CompanionTab>('sense');
   const [draftsOpen, setDraftsOpen] = useState(false);
@@ -169,6 +171,8 @@ export const App: React.FC = () => {
   const lastMousePosRef = useRef<{ x: number; y: number } | null>(null);
   const lastMoodSoundRef = useRef<string>('stillness');
   const lastTypedAtRef = useRef<number>(0);
+  const activePopoverRef = useRef<PopoverId>(activePopover);
+  activePopoverRef.current = activePopover;
 
   const {
     syncState: cloudSyncState,
@@ -303,6 +307,16 @@ export const App: React.FC = () => {
     setPrefs,
   ]);
 
+  // Clear right-edge reveal when popover closes while pointer is away from the right edge
+  useEffect(() => {
+    if (activePopover === null && hasStartedTyping) {
+      const lastX = lastMousePosRef.current?.x;
+      if (lastX === undefined || window.innerWidth - lastX > 92) {
+        setRailEdgeActive(false);
+      }
+    }
+  }, [activePopover, hasStartedTyping]);
+
   // Zen fade: hide UI smoothly while typing, reveal on deliberate mouse move or Escape
   const wakeUi = useCallback(() => {
     setUiAwake(true);
@@ -314,6 +328,8 @@ export const App: React.FC = () => {
 
   const handleTypingActivity = useCallback(() => {
     lastTypedAtRef.current = Date.now();
+    setHasStartedTyping(true);
+    setRailEdgeActive(false);
     setNudgeText((prev) => (prev ? null : prev));
     if (activePopover !== null || draftsOpen) return;
     setUiAwake(false);
@@ -350,6 +366,14 @@ export const App: React.FC = () => {
     const onMouseMove = (e: MouseEvent) => {
       const prev = lastMousePosRef.current;
       lastMousePosRef.current = { x: e.clientX, y: e.clientY };
+
+      const distFromRight = window.innerWidth - e.clientX;
+      if (distFromRight <= 54) {
+        setRailEdgeActive(true);
+      } else if (distFromRight > 92 && activePopoverRef.current === null) {
+        setRailEdgeActive(false);
+      }
+
       if (!prev) {
         wakeUi();
         return;
@@ -390,7 +414,7 @@ export const App: React.FC = () => {
       const targetAmbient: AmbientTrackId =
         prefs.ambientTrack === 'off' ? 'felt-piano' : prefs.ambientTrack;
       const targetKeystroke: KeystrokeProfileId =
-        prefs.keystrokeProfile === 'off' ? 'omm-crisp' : prefs.keystrokeProfile;
+        prefs.keystrokeProfile === 'off' ? 'olivetti-crisp' : prefs.keystrokeProfile;
 
       setPrefs((p) => ({
         ...DEFAULT_PREFS,
@@ -441,9 +465,9 @@ export const App: React.FC = () => {
         ...DEFAULT_PREFS,
         ...p,
         ambientTrack: 'felt-piano',
-        keystrokeProfile: 'omm-crisp',
+        keystrokeProfile: 'olivetti-crisp',
       }));
-      keystrokeEngine.setProfile('omm-crisp');
+      keystrokeEngine.setProfile('olivetti-crisp');
       void ambientEngine.setTrack('felt-piano');
     } else if (prefs.ambientTrack !== 'off') {
       void ambientEngine.setTrack(prefs.ambientTrack);
@@ -707,6 +731,9 @@ export const App: React.FC = () => {
   const effectiveMuted =
     isMuted || (prefs.ambientTrack === 'off' && prefs.keystrokeProfile === 'off');
 
+  const rightRailVisible =
+    activePopover !== null || !hasStartedTyping || railEdgeActive;
+
   return (
     <div
       className={`app-shell theme-mode-${theme.mode} ${
@@ -847,7 +874,7 @@ export const App: React.FC = () => {
 
           <ControlRail
             lang={lang}
-            visible={uiAwake}
+            visible={rightRailVisible}
             preferences={prefs}
             isFullscreen={isFullscreen}
             activePopover={activePopover}

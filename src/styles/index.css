@@ -280,11 +280,12 @@ body,
   opacity: 0.65;
 }
 
-/* Top-Left Logo & Quick Action Icons */
+/* Top-Center Logo & Quick Action Icons */
 .top-bar {
   position: fixed;
   top: 22px;
-  left: 26px;
+  left: 50%;
+  transform: translate(-50%, 0);
   z-index: 16;
   display: inline-flex;
   align-items: center;
@@ -294,13 +295,13 @@ body,
 
 .top-bar.is-hidden {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translate(-50%, -4px);
   pointer-events: none;
 }
 
 .top-bar.is-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translate(-50%, 0);
   transition: opacity 0.26s ease, transform 0.26s ease;
 }
 
